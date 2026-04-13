@@ -1,8 +1,56 @@
-export default function OrdersPage() {
+import { createClient } from "@/lib/supabase/server";
+import { OrdersClient } from "./_components/orders-client";
+
+export default async function OrdersPage() {
+  const supabase = await createClient();
+
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("kitchen_id")
+    .eq("id", user.id)
+    .single();
+
+  if (!profile?.kitchen_id) return null;
+
+  const kitchenId = profile.kitchen_id;
+
+  // Fetch paralelo: pedidos con customer + items, y repartidores disponibles
+  const [{ data: orders }, { data: deliveryPeople }] = await Promise.all([
+    supabase
+      .from("orders")
+      .select(
+        `
+        *,
+        customer:profiles!orders_customer_id_fkey(full_name, phone),
+        delivery_person:profiles!orders_delivery_person_id_fkey(full_name, phone),
+        order_items(
+          id,
+          quantity,
+          unit_price,
+          notes,
+          product:products(name)
+        )
+      `
+      )
+      .eq("kitchen_id", kitchenId)
+      .order("created_at", { ascending: false })
+      .limit(100),
+    supabase
+      .from("profiles")
+      .select("id, full_name, phone")
+      .eq("kitchen_id", kitchenId)
+      .eq("role", "delivery"),
+  ]);
+
   return (
-    <div>
-      <h1 className="text-2xl font-bold mb-6">Pedidos</h1>
-      <p className="text-foreground/60">Historial de pedidos — proximamente</p>
-    </div>
+    <OrdersClient
+      orders={orders ?? []}
+      deliveryPeople={deliveryPeople ?? []}
+    />
   );
 }

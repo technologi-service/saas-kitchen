@@ -245,6 +245,96 @@ export interface Database {
         };
         Relationships: [];
       };
+      ingredients: {
+        Row: {
+          id: string;
+          kitchen_id: string;
+          name: string;
+          unit_measure: string;
+          current_stock: number;
+          average_cost: number;
+          low_stock_threshold: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          kitchen_id: string;
+          name: string;
+          unit_measure: string;
+          current_stock?: number;
+          average_cost?: number;
+          low_stock_threshold?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          name?: string;
+          unit_measure?: string;
+          current_stock?: number;
+          average_cost?: number;
+          low_stock_threshold?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      recipes: {
+        Row: {
+          id: string;
+          parent_product_id: string;
+          ingredient_id: string | null;
+          sub_product_id: string | null;
+          quantity: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          parent_product_id: string;
+          ingredient_id?: string | null;
+          sub_product_id?: string | null;
+          quantity: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          ingredient_id?: string | null;
+          sub_product_id?: string | null;
+          quantity?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      inventory_transactions: {
+        Row: {
+          id: string;
+          kitchen_id: string;
+          ingredient_id: string;
+          type: "purchase" | "sale" | "waste" | "adjustment";
+          quantity: number;
+          unit_cost: number;
+          reference_id: string | null;
+          notes: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          kitchen_id: string;
+          ingredient_id: string;
+          type: "purchase" | "sale" | "waste" | "adjustment";
+          quantity: number;
+          unit_cost?: number;
+          reference_id?: string | null;
+          notes?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          quantity?: number;
+          unit_cost?: number;
+          notes?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {
@@ -263,6 +353,8 @@ export interface Database {
       kitchen_plan: KitchenPlan;
       order_status: OrderStatus;
       payment_status: PaymentStatus;
+      transaction_type: "purchase" | "sale" | "waste" | "adjustment";
+      unit_measure: "g" | "ml" | "unit";
     };
     CompositeTypes: Record<string, never>;
   };

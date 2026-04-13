@@ -40,6 +40,8 @@ async function assertSuperAdmin() {
   if (profile?.role !== "super_admin") {
     throw new Error("No autorizado");
   }
+
+  return { userId: user.id };
 }
 
 // ─── Action: Crear Kitchen ──────────────────────────────────────────────────────
@@ -53,7 +55,7 @@ export async function createKitchen(
   _prev: CreateKitchenState,
   formData: FormData
 ): Promise<CreateKitchenState> {
-  await assertSuperAdmin();
+  const { userId } = await assertSuperAdmin();
 
   const name = (formData.get("name") as string)?.trim();
   const address = (formData.get("address") as string)?.trim() || null;
@@ -108,7 +110,7 @@ export async function createKitchen(
     }
   }
 
-  const { error: insertError } = await adminClient.from("kitchens").insert({
+  const { data: newKitchen, error: insertError } = await adminClient.from("kitchens").insert({
     name,
     slug,
     address,
@@ -117,10 +119,29 @@ export async function createKitchen(
     status: stripeSubscriptionId ? "active" : "inactive",
     stripe_customer_id: stripeCustomerId,
     stripe_subscription_id: stripeSubscriptionId,
-  });
+  }).select("id").single();
 
-  if (insertError) {
-    return { error: `Error al crear la cocina: ${insertError.message}` };
+  if (insertError || !newKitchen) {
+    return { error: `Error al crear la cocina: ${insertError?.message}` };
+  }
+
+  // Enviar invitación si hay email de administrador
+  if (adminEmail) {
+    const { data: invitation, error: invError } = await adminClient
+      .from("pending_invitations")
+      .insert({
+        kitchen_id: newKitchen.id,
+        role: "admin",
+        email: adminEmail,
+        invited_by: userId,
+      })
+      .select("token")
+      .single();
+
+    if (invitation && !invError) {
+      const redirectTo = `${process.env.NEXT_PUBLIC_APP_URL}/auth/invite/${invitation.token}`;
+      await adminClient.auth.admin.inviteUserByEmail(adminEmail, { redirectTo });
+    }
   }
 
   revalidatePath("/super-admin/kitchens");

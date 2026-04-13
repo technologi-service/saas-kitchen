@@ -66,7 +66,9 @@ export default async function InviteAcceptPage({ params }: Props) {
     .eq("id", invitation.id);
 
   // 7. Redirigir segun el rol
-  if (invitation.role === "staff") {
+  if (invitation.role === "admin") {
+    redirect("/admin/dashboard");
+  } else if (invitation.role === "staff") {
     redirect("/kds");
   } else if (invitation.role === "delivery") {
     redirect("/delivery");

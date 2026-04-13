@@ -1,53 +1,80 @@
+import Link from "next/link";
+import { createClient } from "@/lib/supabase/server";
 import { LogoutButton } from "@/app/_components/logout-button";
+import { DesktopSidebarNav, MobileBottomNav } from "./_components/sidebar-nav";
+import { UtensilsCrossed } from "lucide-react";
 
-export default function AdminLayout({
+export default async function AdminLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  let kitchenName = "Mi Cocina";
+  if (user) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("kitchen_id")
+      .eq("id", user.id)
+      .single();
+
+    if (profile?.kitchen_id) {
+      const { data: kitchen } = await supabase
+        .from("kitchens")
+        .select("name")
+        .eq("id", profile.kitchen_id)
+        .single();
+      if (kitchen) kitchenName = kitchen.name;
+    }
+  }
+
   return (
-    <div className="flex min-h-screen">
-      <aside className="w-64 border-r border-foreground/10 p-4 flex flex-col">
-        <nav className="space-y-1 flex-1">
-          <p className="text-xs font-semibold uppercase tracking-wider text-foreground/40 mb-4">
-            Mi cocina
-          </p>
-          <a
-            href="/admin/dashboard"
-            className="block px-3 py-2 rounded hover:bg-foreground/5 text-sm"
-          >
-            Dashboard
-          </a>
-          <a
-            href="/admin/orders"
-            className="block px-3 py-2 rounded hover:bg-foreground/5 text-sm"
-          >
-            Pedidos
-          </a>
-          <a
-            href="/admin/menu"
-            className="block px-3 py-2 rounded hover:bg-foreground/5 text-sm"
-          >
-            Menu
-          </a>
-          <a
-            href="/admin/staff"
-            className="block px-3 py-2 rounded hover:bg-foreground/5 text-sm"
-          >
-            Staff
-          </a>
-          <a
-            href="/admin/settings"
-            className="block px-3 py-2 rounded hover:bg-foreground/5 text-sm"
-          >
-            Configuracion
-          </a>
-        </nav>
-        <div className="border-t border-foreground/10 pt-3">
+    <div className="flex min-h-screen flex-col md:flex-row bg-background">
+      {/* Mobile Top Bar */}
+      <header className="md:hidden flex items-center justify-between p-4 border-b border-border bg-card sticky top-0 z-40">
+        <div className="flex items-center gap-2">
+          <UtensilsCrossed className="h-5 w-5 text-primary" />
+          <h2 className="text-sm font-bold text-foreground truncate max-w-[200px]">
+            {kitchenName}
+          </h2>
+        </div>
+        <LogoutButton />
+      </header>
+
+      {/* Desktop Sidebar */}
+      <aside className="hidden md:flex w-64 border-r border-border bg-card flex-col fixed inset-y-0 left-0 z-50">
+        <div className="p-4 flex items-center gap-2 border-b border-border h-16">
+          <UtensilsCrossed className="h-6 w-6 text-primary" />
+          <div className="flex-1 min-w-0">
+            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Panel Admin
+            </p>
+            <h2 className="text-sm font-bold text-foreground truncate mt-0.5">
+              {kitchenName}
+            </h2>
+          </div>
+        </div>
+        <div className="flex-1 overflow-y-auto">
+          <DesktopSidebarNav />
+        </div>
+        <div className="border-t border-border p-4 mt-auto">
           <LogoutButton />
         </div>
       </aside>
-      <main className="flex-1 p-8">{children}</main>
+
+      {/* Main Content */}
+      <main className="flex-1 p-4 pb-24 md:p-8 md:pl-68 w-full min-h-dvh">
+        {children}
+      </main>
+
+      {/* Mobile Bottom Nav */}
+      <div className="md:hidden fixed bottom-0 left-0 right-0 border-t border-border bg-card z-50 pb-safe">
+        <MobileBottomNav />
+      </div>
     </div>
   );
 }
