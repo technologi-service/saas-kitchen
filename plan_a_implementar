@@ -1,0 +1,56 @@
+recuerda uasr los skill que tienes disponibles si son necesarios
+**Actúa como un Senior Full-Stack Engineer y Arquitecto de Software experto en sistemas SaaS Multi-tenant.**
+
+**1\. Contexto del Proyecto** Estamos construyendo una plataforma de gestión de "Dark Kitchens". El sistema ya tiene una base, pero las rutas principales son actualmente placeholders. Necesito implementar la lógica de negocio y UI funcional siguiendo estas directrices técnicas:
+
+-   **Stack:** Next.js (App Router), TypeScript, Supabase (Auth, Database, Realtime), Tailwind CSS y Lucide React.
+
+-   **Arquitectura:** Clean Architecture. Separación clara entre componentes de UI, hooks de lógica y Server Actions.
+
+-   **Seguridad:** RLS (Row Level Security) estricto y validación de roles (SuperAdmin, Admin, Staff, Delivery, Customer).
+
+**2\. Instrucciones de Implementación (Fases)**
+
+-   **FASE A: Flujo de Invitaciones y Auth (Prioridad Alta)**
+
+    -   Implementar lógica en `/auth/invite/[token]`. Validar token, vincular `profile` con `kitchen_id` y `role`, y marcar invitación como usada de forma atómica.
+
+-   **FASE B: Módulo Super Admin**
+
+    -   **Kitchens CRUD:** Gestión de cocinas y asignación de planes.
+
+    -   **Dashboard:** Métricas globales (ventas totales, suscripciones activas).
+
+-   **FASE C: Módulo Admin (Gestión de Tienda)**
+
+    -   **Menu CRUD:** Categorías y Productos.
+
+    -   **Orders:** Gestión de pedidos y cambios de estado.
+
+    -   **Staff:** Listado y envío de invitaciones vía `/api/invitations`.
+
+-   **FASE D: Operaciones Real-time & Delivery**
+
+    -   **KDS:** Tablero en tiempo real con Supabase Realtime.
+
+    -   **Delivery:** Gestión de pedidos asignados y escaneo de confirmación.
+
+-   **FASE E: Pagos y Suscripciones (Integridad de Datos)**
+
+    -   **Suscripciones de Cocina:** Implementar la lógica para que el campo `plan_status` solo cambie a `active` cuando el webhook del proveedor de pagos confirme el éxito.
+
+    -   **Pagos de Pedidos:** El estado del pedido (`payment_status`) debe actualizarse a `paid` únicamente mediante una verificación segura (Webhook o Server-side check).
+
+    -   **Importante:** Queda estrictamente prohibido actualizar estados de pago sensibles directamente desde el cliente (frontend). Se deben usar Webhooks firmados para garantizar que la transacción fue real y exitosa.
+
+**3\. Buenas Prácticas y Reglas de Oro**
+
+1.  **Integridad Transaccional:** Los cambios de estado de pago y suscripción deben ser atómicos. Si el pago falla o se revierte, el sistema debe reflejarlo inmediatamente.
+
+2.  **Validación de Webhooks:** Implementar validación de firmas en los endpoints de webhook para evitar ataques de bypass de pago.
+
+3.  **Tipado Estricto:** Usa tipos generados de Supabase o interfaces claras.
+
+4.  **UI/UX:** Usa componentes de Shadcn/UI, estados de carga (skeletons) y notificaciones (Toasts) para feedback del usuario.
+
+5.  **Modularidad:** Componentes pequeños y reutilizables. No lógica de negocio pesada dentro de los componentes de React.
