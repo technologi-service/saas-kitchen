@@ -5,6 +5,7 @@
 export type UserRole = "super_admin" | "admin" | "staff" | "delivery" | "customer";
 export type KitchenStatus = "active" | "inactive" | "suspended";
 export type KitchenPlan = "starter" | "pro" | "enterprise";
+export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
 export type OrderStatus =
   | "pending"
   | "confirmed"
@@ -189,6 +190,7 @@ export interface Database {
           customer_id: string;
           delivery_person_id: string | null;
           status: OrderStatus;
+          payment_status: PaymentStatus;
           total: number;
           delivery_address: string | null;
           notes: string | null;
@@ -201,6 +203,7 @@ export interface Database {
           customer_id: string;
           delivery_person_id?: string | null;
           status?: OrderStatus;
+          payment_status?: PaymentStatus;
           total: number;
           delivery_address?: string | null;
           notes?: string | null;
@@ -210,6 +213,7 @@ export interface Database {
         Update: {
           delivery_person_id?: string | null;
           status?: OrderStatus;
+          payment_status?: PaymentStatus;
           delivery_address?: string | null;
           notes?: string | null;
           updated_at?: string;
@@ -258,6 +262,7 @@ export interface Database {
       kitchen_status: KitchenStatus;
       kitchen_plan: KitchenPlan;
       order_status: OrderStatus;
+      payment_status: PaymentStatus;
     };
     CompositeTypes: Record<string, never>;
   };
