@@ -26,6 +26,10 @@ export interface Database {
           address: string | null;
           phone: string | null;
           logo_url: string | null;
+          primary_color: string;
+          secondary_color: string;
+          description: string | null;
+          business_hours: Record<string, { open: string; close: string; closed: boolean }> | null;
           stripe_customer_id: string | null;
           stripe_subscription_id: string | null;
           plan: KitchenPlan;
@@ -40,6 +44,10 @@ export interface Database {
           address?: string | null;
           phone?: string | null;
           logo_url?: string | null;
+          primary_color?: string;
+          secondary_color?: string;
+          description?: string | null;
+          business_hours?: Record<string, { open: string; close: string; closed: boolean }> | null;
           stripe_customer_id?: string | null;
           stripe_subscription_id?: string | null;
           plan?: KitchenPlan;
@@ -54,6 +62,10 @@ export interface Database {
           address?: string | null;
           phone?: string | null;
           logo_url?: string | null;
+          primary_color?: string;
+          secondary_color?: string;
+          description?: string | null;
+          business_hours?: Record<string, { open: string; close: string; closed: boolean }> | null;
           stripe_customer_id?: string | null;
           stripe_subscription_id?: string | null;
           plan?: KitchenPlan;

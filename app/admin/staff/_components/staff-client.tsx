@@ -2,13 +2,13 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Plus, UserMinus, Clock, CheckCircle, XCircle } from "lucide-react";
+import { Camera, Plus, UserMinus, Clock, CheckCircle, XCircle, Users } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { InviteForm } from "./invite-form";
-import { removeStaffMember } from "../actions";
+import { removeStaffMember, updateStaffAvatar } from "../actions";
 import type { UserRole } from "@/lib/supabase/types";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -55,6 +55,18 @@ export function StaffClient({
   const [showInviteForm, setShowInviteForm] = useState(false);
   const [isPending, startTransition] = useTransition();
 
+  function handleAvatarUpload(memberId: string, file: File | undefined) {
+    if (!file) return;
+    startTransition(async () => {
+      try {
+        await updateStaffAvatar(memberId, file);
+        toast.success("Avatar actualizado");
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Error al subir la imagen");
+      }
+    });
+  }
+
   function handleRemove(id: string, name: string | null) {
     if (!confirm(`¿Remover a ${name ?? "este miembro"} de la cocina?`)) return;
     startTransition(async () => {
@@ -89,22 +101,50 @@ export function StaffClient({
           Miembros activos ({members.length})
         </h2>
         {members.length === 0 ? (
-          <div className="text-center py-8 text-muted-foreground border border-dashed rounded-lg">
-            <p className="text-sm">No hay miembros en la cocina.</p>
+          <div className="text-center py-12 border border-dashed rounded-lg">
+            <Users className="h-10 w-10 mx-auto text-muted-foreground/40 mb-3" />
+            <p className="text-sm font-medium mb-1">Sin miembros en el equipo</p>
+            <p className="text-xs text-muted-foreground mb-4">
+              Invita a tu primer colaborador para gestionar la cocina juntos.
+            </p>
+            <Button size="sm" onClick={() => setShowInviteForm(true)}>
+              <Plus className="h-4 w-4 mr-1" />
+              Invitar primer miembro
+            </Button>
           </div>
         ) : (
           <div className="grid gap-2">
             {members.map((member) => (
               <Card key={member.id}>
                 <CardContent className="p-4 flex items-center gap-4">
-                  <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center text-sm font-bold text-muted-foreground shrink-0">
-                    {member.full_name
-                      ?.split(" ")
-                      .map((w) => w[0])
-                      .join("")
-                      .slice(0, 2)
-                      .toUpperCase() ?? "?"}
-                  </div>
+                  <label className="relative h-10 w-10 rounded-full shrink-0 cursor-pointer group">
+                    {member.avatar_url ? (
+                      <img
+                        src={member.avatar_url}
+                        alt={member.full_name ?? "avatar"}
+                        className="h-10 w-10 rounded-full object-cover"
+                      />
+                    ) : (
+                      <div className="h-10 w-10 rounded-full bg-muted flex items-center justify-center text-sm font-bold text-muted-foreground">
+                        {member.full_name
+                          ?.split(" ")
+                          .map((w) => w[0])
+                          .join("")
+                          .slice(0, 2)
+                          .toUpperCase() ?? "?"}
+                      </div>
+                    )}
+                    <div className="absolute inset-0 rounded-full bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+                      <Camera className="h-4 w-4 text-white" />
+                    </div>
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="sr-only"
+                      disabled={isPending}
+                      onChange={(e) => handleAvatarUpload(member.id, e.target.files?.[0])}
+                    />
+                  </label>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="text-sm font-medium truncate">

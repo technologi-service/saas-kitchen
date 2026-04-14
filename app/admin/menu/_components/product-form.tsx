@@ -1,7 +1,7 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
-import { Plus, Trash2 } from "lucide-react";
+import { useActionState, useEffect, useRef, useState } from "react";
+import { ImagePlus, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import {
   Dialog,
@@ -54,6 +54,15 @@ export function ProductForm({
   recipes = [],
 }: ProductFormProps) {
   const isEditing = !!product;
+
+  // null = sin cambio, "__removed__" = usuario quitó la imagen, objectURL = nuevo archivo
+  const [previewOverride, setPreviewOverride] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const displayImage =
+    previewOverride === "__removed__"
+      ? null
+      : previewOverride ?? product?.image_url ?? null;
 
   const [localRecipes, setLocalRecipes] = useState<
     Array<{
@@ -118,6 +127,60 @@ export function ProductForm({
           </DialogTitle>
         </DialogHeader>
         <form action={formAction} className="space-y-4">
+          {/* Foto del producto */}
+          <div className="space-y-2">
+            <Label>Foto del producto</Label>
+            <div
+              className="relative w-full rounded-md border overflow-hidden bg-muted cursor-pointer group"
+              style={{ aspectRatio: "16/9" }}
+              onClick={() => fileInputRef.current?.click()}
+            >
+              {displayImage ? (
+                <>
+                  <img
+                    src={displayImage}
+                    alt="preview"
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                    <span className="text-white text-xs font-medium">Cambiar foto</span>
+                  </div>
+                  <button
+                    type="button"
+                    className="absolute top-1 right-1 bg-black/60 rounded-full p-0.5 text-white hover:bg-black/80"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setPreviewOverride("__removed__");
+                      if (fileInputRef.current) fileInputRef.current.value = "";
+                    }}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </>
+              ) : (
+                <div className="flex flex-col items-center justify-center h-full gap-1.5 text-muted-foreground group-hover:text-foreground transition-colors">
+                  <ImagePlus className="h-8 w-8" />
+                  <span className="text-xs">Agregar foto</span>
+                </div>
+              )}
+            </div>
+            <input
+              ref={fileInputRef}
+              type="file"
+              name="image"
+              accept="image/jpeg,image/png,image/webp"
+              className="sr-only"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) setPreviewOverride(URL.createObjectURL(f));
+              }}
+            />
+            {/* Preservar URL existente si no se cambió ni eliminó la imagen */}
+            {product?.image_url && previewOverride === null && (
+              <input type="hidden" name="existing_image_url" value={product.image_url} />
+            )}
+          </div>
+
           <div className="space-y-2">
             <Label htmlFor="product-name">Nombre</Label>
             <Input
@@ -160,6 +223,7 @@ export function ProductForm({
               <Select
                 name="category_id"
                 defaultValue={product?.category_id ?? "none"}
+                items={{ none: "Sin categoría", ...Object.fromEntries(categories.map((c) => [c.id, c.name])) }}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Sin categoría" />
@@ -186,14 +250,21 @@ export function ProductForm({
 
           <input type="hidden" name="recipes" value={JSON.stringify(recipesPayload)} />
 
-          {/* Escandallos (Receta) */}
+          {/* Receta del producto */}
           <div className="space-y-4 border-t pt-4 mt-4">
-            <div className="flex items-center justify-between">
-              <Label>Escandallo (Ingredientes / Sub-productos)</Label>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium leading-none">Receta del producto</p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Ingredientes y cantidades que se consumen al vender una unidad.
+                  El inventario se descuenta automáticamente con cada venta.
+                </p>
+              </div>
               <Button
                 type="button"
                 variant="outline"
                 size="sm"
+                className="shrink-0"
                 onClick={() =>
                   setLocalRecipes([
                     ...localRecipes,
@@ -206,90 +277,112 @@ export function ProductForm({
                   ])
                 }
               >
-                <Plus className="h-4 w-4 mr-1" /> Agregar
+                <Plus className="h-4 w-4 mr-1" /> Añadir línea
               </Button>
             </div>
-            
+
             {localRecipes.length > 0 ? (
               <div className="space-y-3 max-h-[300px] overflow-y-auto pr-1">
-                {localRecipes.map((item, index) => (
-                  <div key={item.uid} className="flex gap-2 items-center">
-                    <Select
-                      value={item.type}
-                      onValueChange={(val) => {
-                        const newRecipes = [...localRecipes];
-                        newRecipes[index] = { ...item, type: val as "ingredient" | "product", itemId: "" };
-                        setLocalRecipes(newRecipes);
-                      }}
-                    >
-                      <SelectTrigger className="w-[130px]">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="ingredient">Ingrediente</SelectItem>
-                        <SelectItem value="product">Sub-producto</SelectItem>
-                      </SelectContent>
-                    </Select>
+                {localRecipes.map((item, index) => {
+                  // Unidad del ingrediente seleccionado (para mostrar junto a la cantidad)
+                  const selectedIngredient =
+                    item.type === "ingredient"
+                      ? ingredients.find((ing) => ing.id === item.itemId)
+                      : null;
+                  const unitLabel = selectedIngredient?.unit_measure ?? "";
 
-                    <Select
-                      value={item.itemId}
-                      onValueChange={(val) => {
-                        const newRecipes = [...localRecipes];
-                        newRecipes[index].itemId = val || "";
-                        setLocalRecipes(newRecipes);
-                      }}
-                    >
-                      <SelectTrigger className="flex-1">
-                        <SelectValue placeholder="Seleccionar..." />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {item.type === "ingredient"
-                          ? ingredients.map((ing) => (
-                              <SelectItem key={ing.id} value={ing.id}>
-                                {ing.name} ({ing.unit_measure})
-                              </SelectItem>
-                            ))
-                          : allProducts.filter(p => p.id !== product?.id).map((p) => (
-                              <SelectItem key={p.id} value={p.id}>
-                                {p.name}
-                              </SelectItem>
-                            ))}
-                      </SelectContent>
-                    </Select>
+                  return (
+                    <div key={item.uid} className="flex gap-2 items-center">
+                      <Select
+                        value={item.type}
+                        onValueChange={(val) => {
+                          const newRecipes = [...localRecipes];
+                          newRecipes[index] = { ...item, type: val as "ingredient" | "product", itemId: "" };
+                          setLocalRecipes(newRecipes);
+                        }}
+                        items={{ ingredient: "Ingrediente", product: "Sub-producto" }}
+                      >
+                        <SelectTrigger className="w-[130px]">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="ingredient">Ingrediente</SelectItem>
+                          <SelectItem value="product" title="Otro producto del menú que forma parte de éste (ej: salsa base)">
+                            Sub-producto
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
 
-                    <Input
-                      type="number"
-                      step="0.0001"
-                      min="0"
-                      className="w-[100px]"
-                      placeholder="Cant."
-                      value={item.quantity}
-                      onChange={(e) => {
-                        const newRecipes = [...localRecipes];
-                        newRecipes[index].quantity = e.target.value;
-                        setLocalRecipes(newRecipes);
-                      }}
-                    />
+                      <Select
+                        value={item.itemId}
+                        onValueChange={(val) => {
+                          const newRecipes = [...localRecipes];
+                          newRecipes[index].itemId = val || "";
+                          setLocalRecipes(newRecipes);
+                        }}
+                        items={
+                          item.type === "ingredient"
+                            ? Object.fromEntries(ingredients.map((ing) => [ing.id, `${ing.name} (${ing.unit_measure})`]))
+                            : Object.fromEntries(allProducts.filter((p) => p.id !== product?.id).map((p) => [p.id, p.name]))
+                        }
+                      >
+                        <SelectTrigger className="flex-1">
+                          <SelectValue placeholder="Seleccionar…" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {item.type === "ingredient"
+                            ? ingredients.map((ing) => (
+                                <SelectItem key={ing.id} value={ing.id}>
+                                  {ing.name} ({ing.unit_measure})
+                                </SelectItem>
+                              ))
+                            : allProducts.filter(p => p.id !== product?.id).map((p) => (
+                                <SelectItem key={p.id} value={p.id}>
+                                  {p.name}
+                                </SelectItem>
+                              ))}
+                        </SelectContent>
+                      </Select>
 
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="text-destructive h-10 w-10 shrink-0"
-                      onClick={() => {
-                        const newRecipes = [...localRecipes];
-                        newRecipes.splice(index, 1);
-                        setLocalRecipes(newRecipes);
-                      }}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ))}
+                      {/* Cantidad + unidad del ingrediente */}
+                      <div className="flex items-center gap-1 w-[110px]">
+                        <Input
+                          type="number"
+                          step="0.0001"
+                          min="0"
+                          placeholder="Cant."
+                          value={item.quantity}
+                          onChange={(e) => {
+                            const newRecipes = [...localRecipes];
+                            newRecipes[index].quantity = e.target.value;
+                            setLocalRecipes(newRecipes);
+                          }}
+                        />
+                        {unitLabel && (
+                          <span className="text-xs text-muted-foreground shrink-0">{unitLabel}</span>
+                        )}
+                      </div>
+
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="text-destructive h-10 w-10 shrink-0"
+                        onClick={() => {
+                          const newRecipes = [...localRecipes];
+                          newRecipes.splice(index, 1);
+                          setLocalRecipes(newRecipes);
+                        }}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  );
+                })}
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground text-center py-2">
-                Sin componentes asignados (opcional).
+              <p className="text-sm text-muted-foreground text-center py-3 rounded-md border border-dashed">
+                Sin receta asignada — el inventario no se descontará al vender este producto.
               </p>
             )}
           </div>

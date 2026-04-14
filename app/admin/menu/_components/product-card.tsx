@@ -44,8 +44,17 @@ export function ProductCard({
 
   return (
     <Card
-      className={`transition-opacity ${!product.available ? "opacity-60" : ""}`}
+      className={`transition-opacity overflow-hidden ${!product.available ? "opacity-60" : ""}`}
     >
+      {product.image_url && (
+        <div className="w-full overflow-hidden" style={{ aspectRatio: "16/9" }}>
+          <img
+            src={product.image_url}
+            alt={product.name}
+            className="w-full h-full object-cover"
+          />
+        </div>
+      )}
       <CardContent className="p-4">
         <div className="flex items-start justify-between gap-2 mb-2">
           <div className="flex-1 min-w-0">

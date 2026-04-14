@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { assertAdmin } from "@/app/admin/actions";
 import { createAdminClient } from "@/lib/supabase/server";
+import { uploadFileToStorage } from "@/lib/supabase/storage";
 import type { UserRole } from "@/lib/supabase/types";
 
 export type StaffActionState = {
@@ -113,6 +114,42 @@ export async function removeStaffMember(profileId: string) {
     .from("profiles")
     .update({ kitchen_id: null, role: "customer" })
     .eq("id", profileId);
+
+  if (error) throw new Error(error.message);
+
+  revalidatePath("/admin/staff");
+}
+
+/**
+ * Actualiza el avatar de un miembro del staff.
+ * Solo el admin de la cocina puede actualizar avatares de su equipo.
+ */
+export async function updateStaffAvatar(memberId: string, file: File): Promise<void> {
+  const { kitchenId, supabase } = await assertAdmin();
+
+  // Verificar que el miembro pertenece a nuestra cocina
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("kitchen_id")
+    .eq("id", memberId)
+    .single();
+
+  if (!profile || profile.kitchen_id !== kitchenId) {
+    throw new Error("Este usuario no pertenece a tu cocina.");
+  }
+
+  const ext = file.name.split(".").pop() ?? "jpg";
+  const avatarUrl = await uploadFileToStorage(
+    "avatars",
+    `${memberId}/avatar.${ext}`,
+    file
+  );
+
+  const adminClient = createAdminClient();
+  const { error } = await adminClient
+    .from("profiles")
+    .update({ avatar_url: avatarUrl })
+    .eq("id", memberId);
 
   if (error) throw new Error(error.message);
 

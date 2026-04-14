@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import { useRouter } from "next/navigation";
+import { ShoppingBag } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
   Table,
@@ -10,6 +12,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { createClient } from "@/lib/supabase/client";
 import { OrderRow } from "./order-row";
 import { OrderDetailDialog } from "./order-detail-dialog";
 import type { OrderStatus } from "@/lib/supabase/types";
@@ -18,6 +21,7 @@ import type { OrderStatus } from "@/lib/supabase/types";
 interface OrdersClientProps {
   orders: any[];
   deliveryPeople: { id: string; full_name: string | null; phone: string | null }[];
+  kitchenId: string;
 }
 
 const STATUS_TABS: { value: OrderStatus | "all"; label: string }[] = [
@@ -31,9 +35,37 @@ const STATUS_TABS: { value: OrderStatus | "all"; label: string }[] = [
   { value: "cancelled", label: "Cancelados" },
 ];
 
-export function OrdersClient({ orders, deliveryPeople }: OrdersClientProps) {
+export function OrdersClient({ orders, deliveryPeople, kitchenId }: OrdersClientProps) {
+  const router = useRouter();
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [activeTab, setActiveTab] = useState<OrderStatus | "all">("all");
   const [selectedOrder, setSelectedOrder] = useState<any | null>(null);
+
+  useEffect(() => {
+    const supabase = createClient();
+
+    const channel = supabase
+      .channel(`orders:kitchen:${kitchenId}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "orders",
+          filter: `kitchen_id=eq.${kitchenId}`,
+        },
+        () => {
+          if (debounceRef.current) clearTimeout(debounceRef.current);
+          debounceRef.current = setTimeout(() => router.refresh(), 1500);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      supabase.removeChannel(channel);
+    };
+  }, [kitchenId, router]);
 
   const filteredOrders =
     activeTab === "all"
@@ -82,8 +114,20 @@ export function OrdersClient({ orders, deliveryPeople }: OrdersClientProps) {
 
       {/* Tabla de pedidos */}
       {filteredOrders.length === 0 ? (
-        <div className="text-center py-16 text-muted-foreground border border-dashed rounded-lg">
-          <p className="text-sm">No hay pedidos en este filtro.</p>
+        <div className="text-center py-16 border border-dashed rounded-lg">
+          <ShoppingBag className="h-10 w-10 mx-auto text-muted-foreground/40 mb-3" />
+          {orders.length === 0 ? (
+            <>
+              <p className="text-sm font-medium mb-1">Sin pedidos aún</p>
+              <p className="text-xs text-muted-foreground">
+                Los nuevos pedidos aparecerán aquí en tiempo real.
+              </p>
+            </>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              No hay pedidos con este estado.
+            </p>
+          )}
         </div>
       ) : (
         <div className="border rounded-lg shadow-sm overflow-x-auto">

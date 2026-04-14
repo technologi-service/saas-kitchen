@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { LogoutButton } from "@/app/_components/logout-button";
 import { DesktopSidebarNav, MobileBottomNav } from "./_components/sidebar-nav";
@@ -15,6 +14,7 @@ export default async function AdminLayout({
   } = await supabase.auth.getUser();
 
   let kitchenName = "Mi Cocina";
+  let kitchenLogoUrl: string | null = null;
   if (user) {
     const { data: profile } = await supabase
       .from("profiles")
@@ -25,10 +25,13 @@ export default async function AdminLayout({
     if (profile?.kitchen_id) {
       const { data: kitchen } = await supabase
         .from("kitchens")
-        .select("name")
+        .select("name, logo_url")
         .eq("id", profile.kitchen_id)
         .single();
-      if (kitchen) kitchenName = kitchen.name;
+      if (kitchen) {
+        kitchenName = kitchen.name;
+        kitchenLogoUrl = kitchen.logo_url ?? null;
+      }
     }
   }
 
@@ -37,7 +40,15 @@ export default async function AdminLayout({
       {/* Mobile Top Bar */}
       <header className="md:hidden flex items-center justify-between p-4 border-b border-border bg-card sticky top-0 z-40">
         <div className="flex items-center gap-2">
-          <UtensilsCrossed className="h-5 w-5 text-primary" />
+          {kitchenLogoUrl ? (
+            <img
+              src={kitchenLogoUrl}
+              alt={kitchenName}
+              className="h-7 w-7 rounded-full object-cover shrink-0"
+            />
+          ) : (
+            <UtensilsCrossed className="h-5 w-5 text-primary" />
+          )}
           <h2 className="text-sm font-bold text-foreground truncate max-w-[200px]">
             {kitchenName}
           </h2>
@@ -48,7 +59,15 @@ export default async function AdminLayout({
       {/* Desktop Sidebar */}
       <aside className="hidden md:flex w-64 border-r border-border bg-card flex-col fixed inset-y-0 left-0 z-50">
         <div className="p-4 flex items-center gap-2 border-b border-border h-16">
-          <UtensilsCrossed className="h-6 w-6 text-primary" />
+          {kitchenLogoUrl ? (
+            <img
+              src={kitchenLogoUrl}
+              alt={kitchenName}
+              className="h-8 w-8 rounded-full object-cover shrink-0"
+            />
+          ) : (
+            <UtensilsCrossed className="h-6 w-6 text-primary" />
+          )}
           <div className="flex-1 min-w-0">
             <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               Panel Admin

@@ -51,6 +51,7 @@ export default async function OrdersPage() {
     <OrdersClient
       orders={orders ?? []}
       deliveryPeople={deliveryPeople ?? []}
+      kitchenId={kitchenId}
     />
   );
 }

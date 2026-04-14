@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Plus } from "lucide-react";
+import { Plus, UtensilsCrossed } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { CategoryForm } from "./category-form";
@@ -143,12 +143,38 @@ export function MenuClient({ categories, products, ingredients, recipes }: MenuC
 
       {/* Grid de productos */}
       {filteredProducts.length === 0 ? (
-        <div className="text-center py-16 text-muted-foreground border border-dashed rounded-lg">
-          <p className="text-sm">
-            {products.length === 0
-              ? "No hay productos. Crea tu primer producto."
-              : "No hay productos en esta categoría."}
-          </p>
+        <div className="text-center py-16 border border-dashed rounded-lg">
+          <UtensilsCrossed className="h-10 w-10 mx-auto text-muted-foreground/40 mb-3" />
+          {products.length === 0 ? (
+            <>
+              <p className="text-sm font-medium mb-1">Tu menú está vacío</p>
+              <p className="text-xs text-muted-foreground mb-4">
+                Crea tu primer producto para empezar a recibir pedidos.
+              </p>
+              <Button
+                size="sm"
+                onClick={() => { setEditingProduct(null); setShowProductForm(true); }}
+              >
+                <Plus className="h-4 w-4 mr-1" />
+                Crear primer producto
+              </Button>
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-medium mb-1">Sin productos en esta categoría</p>
+              <p className="text-xs text-muted-foreground mb-4">
+                Agrega un producto o cambia el filtro de categoría.
+              </p>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => { setEditingProduct(null); setShowProductForm(true); }}
+              >
+                <Plus className="h-4 w-4 mr-1" />
+                Agregar producto aquí
+              </Button>
+            </>
+          )}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

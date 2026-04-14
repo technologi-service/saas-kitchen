@@ -1,62 +1,166 @@
-# CLAUDE.md
+# CLAUDE.md — Orquestador y Validador del Proyecto
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 @AGENTS.md
 
+---
+
 ## Stack
 
 - **Next.js 16.2.3** (App Router) · **React 19.2.4** · **TypeScript 5** · **Tailwind CSS v4** · **pnpm**
-- Turbopack is the default bundler for both `next dev` and `next build` in v16.
+- **Supabase** (Postgres + Auth + Storage + RLS) · **Stripe** (suscripciones) · **Shadcn/UI** (usa `@base-ui/react`, NO Radix)
+- Turbopack es el bundler por defecto para `dev` y `build`.
 
-## Commands
+## Comandos
 
 ```bash
-pnpm dev        # start dev server (Turbopack)
-pnpm build      # production build (Turbopack)
-pnpm start      # serve production build
-pnpm lint       # run ESLint (eslint CLI — NOT next lint, which was removed in v16)
+pnpm dev        # dev server (Turbopack)
+pnpm build      # build producción (Turbopack)
+pnpm start      # servir build de producción
+pnpm lint       # ESLint directo (next lint fue eliminado en v16)
 ```
 
-## Next.js 16 Breaking Changes (vs training data)
+---
 
-Read `node_modules/next/dist/docs/` before writing code. Key differences from v14/v15:
+## Estado del Proyecto — Lo que ya existe
 
-| What changed | v16 behaviour |
+### Módulos implementados
+
+| Módulo | Ruta | Estado |
+|---|---|---|
+| Auth (login/register/invite) | `app/auth/` | ✅ completo |
+| Super Admin — Dashboard | `app/super-admin/dashboard/` | ✅ completo |
+| Super Admin — Cocinas (CRUD) | `app/super-admin/kitchens/` | ✅ completo |
+| Super Admin — Usuarios | `app/super-admin/users/` | ✅ completo |
+| Admin — Dashboard | `app/admin/dashboard/` | ✅ completo |
+| Admin — Menú (productos + categorías) | `app/admin/menu/` | ✅ completo + imágenes |
+| Admin — Inventario (ingredientes + transacciones) | `app/admin/inventory/` | ✅ completo |
+| Admin — Pedidos | `app/admin/orders/` | ✅ completo |
+| Admin — Staff (invitaciones + avatares) | `app/admin/staff/` | ✅ completo |
+| Admin — Settings (General + Branding) | `app/admin/settings/` | ✅ completo |
+| Menú público | `app/menu/[slug]/` | ✅ existe |
+| KDS (Kitchen Display System) | `app/kds/` | ✅ existe |
+| Delivery | `app/delivery/` | ✅ existe |
+| Customer orders | `app/customer/orders/` | ✅ existe |
+| Webhook Stripe | `app/api/webhooks/stripe/` | ✅ existe |
+| API invitaciones | `app/api/invitations/` | ✅ existe |
+
+### Migraciones Supabase
+
+| Archivo | Contenido | Estado |
+|---|---|---|
+| `001_initial.sql` | Schema completo: kitchens, profiles, invitations, menu, orders, etc. | ✅ aplicada |
+| `002_payment_status.sql` | `payment_status` ENUM en orders | ✅ aplicada |
+| `003_inventory_and_recipes.sql` | Ingredientes, stock, recetas | ✅ aplicada |
+| `004_branding_and_storage.sql` | Columnas branding en kitchens + Storage buckets | ⚠️ pendiente aplicar |
+
+### Supabase Storage — Buckets
+
+| Bucket | Uso | Path |
+|---|---|---|
+| `menu-images` | Fotos de productos | `{kitchenId}/{productId}.{ext}` |
+| `kitchen-branding` | Logo de cocina | `{kitchenId}/logo.{ext}` |
+| `avatars` | Avatar de staff | `{memberId}/avatar.{ext}` |
+
+Utility: `lib/supabase/storage.ts` → `uploadFileToStorage(bucket, path, file)`
+
+### Helpers y utilidades clave
+
+| Archivo | Qué hace |
 |---|---|
-| `next lint` command | **Removed.** Use `eslint` CLI directly. `next build` no longer runs linting. |
-| Turbopack | Default for `dev` and `build`. Custom `webpack` config breaks the build unless `--webpack` flag is passed. |
-| `serverRuntimeConfig` / `publicRuntimeConfig` | **Removed.** Use `process.env` / `NEXT_PUBLIC_` env vars. |
-| `experimental.dynamicIO` | Renamed to top-level `cacheComponents`. |
-| AMP (`next/amp`, `useAmp`) | **Removed.** |
-| `unstable_rootParams` | **Removed.** Replacement coming in a future minor. |
-| ESLint config | Flat config (`eslint.config.mjs`) with `defineConfig` from `eslint/config`. |
+| `lib/supabase/server.ts` | `createServerClient()`, `createAdminClient()` |
+| `lib/supabase/client.ts` | `createBrowserClient()` para componentes cliente |
+| `lib/supabase/storage.ts` | `uploadFileToStorage()` con service_role |
+| `lib/supabase/types.ts` | Tipos generados del schema |
+| `lib/stripe.ts` | Cliente Stripe |
 
-For runtime env vars (not bundled at build time), call `connection()` from `next/server` before reading `process.env`.
+---
 
-## Project Structure
+## Patrones Obligatorios — Seguir Siempre
 
-```
-app/
-  layout.tsx      # root layout — Geist Sans + Geist Mono fonts, Tailwind base
-  page.tsx        # home page (Server Component by default)
-  globals.css     # Tailwind v4 import + CSS custom properties for light/dark theme
-next.config.ts    # Next.js config (TypeScript)
-eslint.config.mjs # ESLint flat config (core-web-vitals + typescript rules)
-```
+### Server Actions
+- Usar `useActionState` (NO react-hook-form)
+- Validar rol con `assertSuperAdmin()` o equivalente al inicio de cada action
+- Usar `createAdminClient()` en acciones cross-tenant (super-admin)
+- Usar `createServerClient()` en acciones tenant-scoped (admin)
+- Llamar `revalidatePath()` al finalizar mutaciones
+
+### Shadcn / Base UI
+- Shadcn usa `@base-ui/react` — **NO hay `asChild`**
+- Composición via prop `render`: `<Button render={<Link href="..."/>}>` o `<DialogTrigger render={<Button/>}>`
+- Toaster de Sonner ya está en `app/layout.tsx`
+
+### RLS (Row Level Security)
+- Cada tabla tiene policies por `kitchen_id` del perfil del usuario
+- Nunca exponer datos de otra kitchen usando el cliente normal
+- `createAdminClient()` bypasea RLS — usar solo en super-admin o storage uploads
+
+### Componentes
+- Server Components por defecto; `'use client'` solo cuando sea necesario
+- Prefijo `_components/` para componentes privados de cada ruta
+
+---
+
+## Checklist de Validación — Antes de Cada Cambio o PR
+
+### Al crear o modificar una Server Action
+- [ ] ¿Valida rol al inicio (`assertSuperAdmin` u otro guard)?
+- [ ] ¿Usa el cliente Supabase correcto (admin vs server)?
+- [ ] ¿Llama `revalidatePath()` después de mutar?
+- [ ] ¿Maneja errores y devuelve estado legible al cliente?
+
+### Al crear o modificar un componente
+- [ ] ¿Necesita `'use client'`? Si no hay hooks/eventos, hacerlo Server Component
+- [ ] ¿Usa `render` en vez de `asChild` para composición con Shadcn?
+- [ ] ¿El formulario usa `useActionState` y no react-hook-form?
+
+### Al agregar una tabla o columna nueva
+- [ ] ¿Hay una migración nueva en `supabase/migrations/` con nombre `00N_descripcion.sql`?
+- [ ] ¿La migración incluye RLS policies si la tabla es multi-tenant?
+- [ ] ¿Se actualizó `lib/supabase/types.ts` para reflejar el nuevo schema?
+- [ ] ¿Está documentada en este CLAUDE.md bajo "Migraciones Supabase"?
+
+### Al subir archivos a Storage
+- [ ] ¿Usa `uploadFileToStorage()` de `lib/supabase/storage.ts`?
+- [ ] ¿El path sigue el patrón `{kitchenId}/{...}`?
+- [ ] ¿El bucket existe o está en la migración 004?
+
+### Antes de hacer push / PR
+- [ ] `pnpm build` pasa sin errores
+- [ ] `pnpm lint` pasa sin errores
+- [ ] Si hay nueva migración: documentarla en este CLAUDE.md
+- [ ] Si hay nuevo módulo: agregarlo a la tabla de "Módulos implementados"
+
+---
+
+## Roles del Sistema
+
+| Rol | Acceso |
+|---|---|
+| `super_admin` | Todo — gestión global de kitchens, usuarios, planes Stripe |
+| `admin` | Su kitchen: menú, pedidos, staff, inventario, settings |
+| `staff` | KDS + pedidos de su kitchen |
+| `delivery` | Vista delivery + scan de pedidos |
+| `customer` | Menú público + historial de sus pedidos |
+
+---
+
+## Next.js 16 — Diferencias Clave vs v14/v15
+
+| Qué cambió | Comportamiento v16 |
+|---|---|
+| `next lint` | **Eliminado.** Usar `eslint` CLI directamente. |
+| Turbopack | Default para `dev` y `build`. Config `webpack` rompe el build. |
+| `serverRuntimeConfig` / `publicRuntimeConfig` | **Eliminados.** Usar `process.env` / `NEXT_PUBLIC_`. |
+| ESLint config | Flat config (`eslint.config.mjs`) con `defineConfig`. |
 
 ## Tailwind CSS v4
 
-This project uses Tailwind v4 which has a different setup than v4 beta / v3:
-- CSS entry point uses `@import "tailwindcss"` (not `@tailwind base/components/utilities`).
-- Theme customisation uses `@theme inline { ... }` blocks in CSS, not `tailwind.config.js`.
-- PostCSS integration is via `@tailwindcss/postcss`.
+- CSS usa `@import "tailwindcss"` (no `@tailwind base/components/utilities`)
+- Tema en `@theme inline { ... }` en CSS, no en `tailwind.config.js`
+- PostCSS via `@tailwindcss/postcss`
 
-## Routing (App Router)
-
-- All routes live under `app/`. A route is public when a `page.tsx` or `route.ts` exists.
-- Components are Server Components by default; add `'use client'` only when needed.
-- File conventions: `layout`, `page`, `loading`, `error`, `not-found`, `route`, `template`, `default`.
-- For instant client-side navigation export `unstable_instant` from the route — Suspense alone is not sufficient (see `node_modules/next/dist/docs/01-app/02-guides/instant-navigation.mdx`).
+---
 
 **RESUMEN**: Decir qué hizo (Modo Cavernícola).

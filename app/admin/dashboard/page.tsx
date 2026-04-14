@@ -145,69 +145,77 @@ export default async function AdminDashboard() {
 
       {/* Métricas principales */}
       <div className="grid grid-cols-2 gap-4 mb-6 lg:grid-cols-4">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Pedidos hoy
-            </CardTitle>
-            <div className="rounded-lg bg-primary/10 p-1.5">
-              <ShoppingBag className="h-4 w-4 text-primary" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{ordersToday}</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              {activeOrdersByStatus.reduce((s, o) => s + o.count, 0)} en curso
-            </p>
-          </CardContent>
-        </Card>
+        <Link href="/admin/orders" className="block group">
+          <Card className="transition-colors group-hover:border-primary/50 group-hover:bg-primary/5 cursor-pointer">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground">
+                Pedidos hoy
+              </CardTitle>
+              <div className="rounded-lg bg-primary/10 p-1.5">
+                <ShoppingBag className="h-4 w-4 text-primary" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{ordersToday}</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                {activeOrdersByStatus.reduce((s, o) => s + o.count, 0)} en curso
+              </p>
+            </CardContent>
+          </Card>
+        </Link>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Ventas del mes
-            </CardTitle>
-            <div className="rounded-lg bg-chart-4/10 p-1.5">
-              <DollarSign className="h-4 w-4 text-chart-4" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{fmt.format(monthlyRevenue)}</div>
-            <p className="text-xs text-muted-foreground mt-1">pedidos entregados</p>
-          </CardContent>
-        </Card>
+        <Link href="/admin/orders" className="block group">
+          <Card className="transition-colors group-hover:border-chart-4/50 group-hover:bg-chart-4/5 cursor-pointer">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground">
+                Ventas del mes
+              </CardTitle>
+              <div className="rounded-lg bg-chart-4/10 p-1.5">
+                <DollarSign className="h-4 w-4 text-chart-4" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{fmt.format(monthlyRevenue)}</div>
+              <p className="text-xs text-muted-foreground mt-1">pedidos entregados</p>
+            </CardContent>
+          </Card>
+        </Link>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Productos
-            </CardTitle>
-            <div className="rounded-lg bg-chart-5/10 p-1.5">
-              <Package className="h-4 w-4 text-chart-5" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{activeProducts}</div>
-            <p className="text-xs text-muted-foreground mt-1">
-              de {totalProducts} disponibles
-            </p>
-          </CardContent>
-        </Card>
+        <Link href="/admin/menu" className="block group">
+          <Card className="transition-colors group-hover:border-chart-5/50 group-hover:bg-chart-5/5 cursor-pointer">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground">
+                Productos
+              </CardTitle>
+              <div className="rounded-lg bg-chart-5/10 p-1.5">
+                <Package className="h-4 w-4 text-chart-5" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{activeProducts}</div>
+              <p className="text-xs text-muted-foreground mt-1">
+                de {totalProducts} disponibles
+              </p>
+            </CardContent>
+          </Card>
+        </Link>
 
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium text-muted-foreground">
-              Staff
-            </CardTitle>
-            <div className="rounded-lg bg-accent/10 p-1.5">
-              <Users className="h-4 w-4 text-accent" />
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{staffCount}</div>
-            <p className="text-xs text-muted-foreground mt-1">miembros activos</p>
-          </CardContent>
-        </Card>
+        <Link href="/admin/staff" className="block group">
+          <Card className="transition-colors group-hover:border-accent/50 group-hover:bg-accent/5 cursor-pointer">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium text-muted-foreground">
+                Staff
+              </CardTitle>
+              <div className="rounded-lg bg-accent/10 p-1.5">
+                <Users className="h-4 w-4 text-accent" />
+              </div>
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{staffCount}</div>
+              <p className="text-xs text-muted-foreground mt-1">miembros activos</p>
+            </CardContent>
+          </Card>
+        </Link>
       </div>
 
       {/* Pedidos activos hoy */}
