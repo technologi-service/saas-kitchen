@@ -10,7 +10,6 @@ import { TransactionDialog } from "./transaction-dialog";
 /* eslint-disable @typescript-eslint/no-explicit-any */
 interface IngredientsClientProps {
   ingredients: any[];
-  kitchenId: string;
 }
 
 type StockFilter = "all" | "ok" | "low" | "out";
@@ -21,7 +20,7 @@ function getStockStatus(ingredient: any): "ok" | "low" | "out" {
   return "ok";
 }
 
-export function IngredientsClient({ ingredients, kitchenId }: IngredientsClientProps) {
+export function IngredientsClient({ ingredients }: IngredientsClientProps) {
   const [isIngredientDialogOpen, setIsIngredientDialogOpen] = useState(false);
   const [selectedIngredient, setSelectedIngredient] = useState<any | null>(null);
 
@@ -156,7 +155,6 @@ export function IngredientsClient({ ingredients, kitchenId }: IngredientsClientP
 
       {/* Diálogos */}
       <IngredientDialog
-        kitchenId={kitchenId}
         ingredient={selectedIngredient}
         open={isIngredientDialogOpen}
         onOpenChange={(open) => {
@@ -167,7 +165,6 @@ export function IngredientsClient({ ingredients, kitchenId }: IngredientsClientP
 
       {transactionIngredient && (
         <TransactionDialog
-          kitchenId={kitchenId}
           ingredient={transactionIngredient}
           open={isTransactionDialogOpen}
           onOpenChange={(open) => {

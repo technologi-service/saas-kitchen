@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { assertSuperAdmin } from "@/app/super-admin/actions";
 import {
   createStripeCustomer,
   createStripeSubscription,
@@ -24,26 +24,6 @@ function slugify(name: string): string {
     .replace(/^-|-$/g, "");
 }
 
-async function assertSuperAdmin() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("No autenticado");
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (profile?.role !== "super_admin") {
-    throw new Error("No autorizado");
-  }
-
-  return { userId: user.id };
-}
-
 // ─── Action: Crear Kitchen ──────────────────────────────────────────────────────
 
 export type CreateKitchenState = {
@@ -55,7 +35,7 @@ export async function createKitchen(
   _prev: CreateKitchenState,
   formData: FormData
 ): Promise<CreateKitchenState> {
-  const { userId } = await assertSuperAdmin();
+  const { userId, adminClient } = await assertSuperAdmin();
 
   const name = (formData.get("name") as string)?.trim();
   const address = (formData.get("address") as string)?.trim() || null;
@@ -67,8 +47,6 @@ export async function createKitchen(
 
   const slug = slugify(name);
   if (!slug) return { error: "El nombre no genera un slug válido." };
-
-  const adminClient = createAdminClient();
 
   // Verificar slug único
   const { data: existing } = await adminClient
@@ -95,7 +73,7 @@ export async function createKitchen(
     }
   }
 
-  // Crear subscription si hay customer y plan no es el por defecto sin pago
+  // Crear subscription si hay customer y plan con precio configurado
   let stripeSubscriptionId: string | null = null;
   if (stripeCustomerId && PLAN_PRICE_IDS[plan]) {
     try {
@@ -110,16 +88,20 @@ export async function createKitchen(
     }
   }
 
-  const { data: newKitchen, error: insertError } = await adminClient.from("kitchens").insert({
-    name,
-    slug,
-    address,
-    phone,
-    plan,
-    status: stripeSubscriptionId ? "active" : "inactive",
-    stripe_customer_id: stripeCustomerId,
-    stripe_subscription_id: stripeSubscriptionId,
-  }).select("id").single();
+  const { data: newKitchen, error: insertError } = await adminClient
+    .from("kitchens")
+    .insert({
+      name,
+      slug,
+      address,
+      phone,
+      plan,
+      status: stripeSubscriptionId ? "active" : "inactive",
+      stripe_customer_id: stripeCustomerId,
+      stripe_subscription_id: stripeSubscriptionId,
+    })
+    .select("id")
+    .single();
 
   if (insertError || !newKitchen) {
     return { error: `Error al crear la cocina: ${insertError?.message}` };
@@ -160,15 +142,13 @@ export async function updateKitchen(
   _prev: UpdateKitchenState,
   formData: FormData
 ): Promise<UpdateKitchenState> {
-  await assertSuperAdmin();
+  const { adminClient } = await assertSuperAdmin();
 
   const name = (formData.get("name") as string)?.trim();
   const address = (formData.get("address") as string)?.trim() || null;
   const phone = (formData.get("phone") as string)?.trim() || null;
 
   if (!name) return { error: "El nombre es requerido." };
-
-  const adminClient = createAdminClient();
 
   const { error } = await adminClient
     .from("kitchens")
@@ -185,9 +165,8 @@ export async function updateKitchen(
 // ─── Action: Cambiar Status ─────────────────────────────────────────────────────
 
 export async function updateKitchenStatus(id: string, status: KitchenStatus) {
-  await assertSuperAdmin();
+  const { adminClient } = await assertSuperAdmin();
 
-  const adminClient = createAdminClient();
   const { error } = await adminClient
     .from("kitchens")
     .update({ status })
@@ -211,7 +190,7 @@ export async function assignPlan(
   _prev: AssignPlanState,
   formData: FormData
 ): Promise<AssignPlanState> {
-  await assertSuperAdmin();
+  const { adminClient } = await assertSuperAdmin();
 
   const plan = formData.get("plan") as KitchenPlan;
   const adminEmail = (formData.get("admin_email") as string)?.trim();
@@ -223,12 +202,10 @@ export async function assignPlan(
     return { error: `El plan "${plan}" no tiene Price ID configurado en el entorno.` };
   }
 
-  const adminClient = createAdminClient();
-
   // Obtener kitchen actual
   const { data: kitchen, error: fetchError } = await adminClient
     .from("kitchens")
-    .select("stripe_customer_id, stripe_subscription_id")
+    .select("name, stripe_customer_id, stripe_subscription_id")
     .eq("id", kitchenId)
     .single();
 
@@ -242,13 +219,8 @@ export async function assignPlan(
       return { error: "Se requiere email para crear el cliente en Stripe." };
     }
     try {
-      const { data: kitchenData } = await adminClient
-        .from("kitchens")
-        .select("name")
-        .eq("id", kitchenId)
-        .single();
       const customer = await createStripeCustomer({
-        kitchenName: kitchenData?.name ?? "Cocina",
+        kitchenName: kitchen.name ?? "Cocina",
         email: adminEmail,
       });
       customerId = customer.id;
@@ -277,11 +249,14 @@ export async function assignPlan(
       priceId,
     });
 
-    await adminClient.from("kitchens").update({
-      plan,
-      stripe_subscription_id: subscription.id,
-      status: "active",
-    }).eq("id", kitchenId);
+    await adminClient
+      .from("kitchens")
+      .update({
+        plan,
+        stripe_subscription_id: subscription.id,
+        status: "active",
+      })
+      .eq("id", kitchenId);
   } catch {
     return { error: "Error al crear la subscription en Stripe." };
   }
@@ -294,9 +269,7 @@ export async function assignPlan(
 // ─── Action: Eliminar Kitchen ───────────────────────────────────────────────────
 
 export async function deleteKitchen(id: string) {
-  await assertSuperAdmin();
-
-  const adminClient = createAdminClient();
+  const { adminClient } = await assertSuperAdmin();
 
   // Obtener subscription para cancelar en Stripe
   const { data: kitchen } = await adminClient

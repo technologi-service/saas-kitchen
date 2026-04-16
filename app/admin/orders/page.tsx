@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { OrdersClient } from "./_components/orders-client";
+import type { OrderWithRelations } from "@/lib/supabase/types";
 
 export default async function OrdersPage() {
   const supabase = await createClient();
@@ -39,7 +40,8 @@ export default async function OrdersPage() {
       )
       .eq("kitchen_id", kitchenId)
       .order("created_at", { ascending: false })
-      .limit(100),
+      .limit(100)
+      .returns<OrderWithRelations[]>(),
     supabase
       .from("profiles")
       .select("id, full_name, phone")

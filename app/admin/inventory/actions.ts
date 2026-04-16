@@ -1,20 +1,18 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { assertAdmin } from "@/app/admin/actions";
 import { revalidatePath } from "next/cache";
 
-export async function createIngredient(
-  kitchenId: string,
-  data: {
-    name: string;
-    unit_measure: string;
-    low_stock_threshold: number;
-    initial_stock?: number;
-    initial_cost?: number;
-  }
-) {
-  const supabase = await createClient();
+export async function createIngredient(data: {
+  name: string;
+  unit_measure: string;
+  low_stock_threshold: number;
+  initial_stock?: number;
+  initial_cost?: number;
+}) {
+  const { supabase, kitchenId } = await assertAdmin();
 
+  // Insertar ingrediente
   const { data: newIngredient, error } = await supabase
     .from("ingredients")
     .insert({
@@ -30,7 +28,8 @@ export async function createIngredient(
 
   if (error) throw new Error(error.message);
 
-  // Si hay stock inicial, registrarlo como una transacción de compra
+  // Si hay stock inicial, registrarlo como compra — el trigger de DB actualiza
+  // current_stock y average_cost de forma atómica en inventory_transactions.
   if (data.initial_stock && data.initial_stock > 0) {
     const { error: txError } = await supabase
       .from("inventory_transactions")
@@ -43,7 +42,11 @@ export async function createIngredient(
         notes: "Stock inicial al crear el ingrediente",
       });
 
-    if (txError) throw new Error(txError.message);
+    if (txError) {
+      // Revertir el ingrediente para no dejar datos huérfanos
+      await supabase.from("ingredients").delete().eq("id", newIngredient.id);
+      throw new Error(txError.message);
+    }
   }
 
   revalidatePath("/admin/inventory");
@@ -57,7 +60,7 @@ export async function updateIngredient(
     low_stock_threshold: number;
   }
 ) {
-  const supabase = await createClient();
+  const { supabase } = await assertAdmin();
 
   const { error } = await supabase
     .from("ingredients")
@@ -74,7 +77,7 @@ export async function updateIngredient(
 }
 
 export async function deleteIngredient(ingredientId: string) {
-  const supabase = await createClient();
+  const { supabase } = await assertAdmin();
 
   const { error } = await supabase
     .from("ingredients")
@@ -86,23 +89,20 @@ export async function deleteIngredient(ingredientId: string) {
   revalidatePath("/admin/inventory");
 }
 
-export async function createInventoryTransaction(
-  kitchenId: string,
-  data: {
-    ingredient_id: string;
-    type: "purchase" | "waste" | "adjustment";
-    quantity: number;
-    unit_cost: number;
-    notes?: string;
-  }
-) {
-  const supabase = await createClient();
+export async function createInventoryTransaction(data: {
+  ingredient_id: string;
+  type: "purchase" | "waste" | "adjustment";
+  quantity: number;
+  unit_cost: number;
+  notes?: string;
+}) {
+  const { supabase, kitchenId } = await assertAdmin();
 
   const { error } = await supabase.from("inventory_transactions").insert({
     kitchen_id: kitchenId,
     ingredient_id: data.ingredient_id,
     type: data.type,
-    quantity: data.quantity, // Must be positive for purchase, negative for waste
+    quantity: data.quantity,
     unit_cost: data.unit_cost,
     notes: data.notes,
   });

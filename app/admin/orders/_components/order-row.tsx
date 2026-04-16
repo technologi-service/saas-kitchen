@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { updateOrderStatus } from "../actions";
-import type { OrderStatus, PaymentStatus } from "@/lib/supabase/types";
+import type { OrderStatus, OrderWithRelations, PaymentStatus } from "@/lib/supabase/types";
 
 const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   pending: "Pendiente",
@@ -54,9 +54,8 @@ const fmt = new Intl.NumberFormat("es-MX", {
   currency: "MXN",
 });
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 interface OrderRowProps {
-  order: any;
+  order: OrderWithRelations;
   deliveryPeople: { id: string; full_name: string | null }[];
   onViewDetail: () => void;
 }

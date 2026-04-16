@@ -15,11 +15,10 @@ import {
 import { createClient } from "@/lib/supabase/client";
 import { OrderRow } from "./order-row";
 import { OrderDetailDialog } from "./order-detail-dialog";
-import type { OrderStatus } from "@/lib/supabase/types";
+import type { OrderStatus, OrderWithRelations } from "@/lib/supabase/types";
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 interface OrdersClientProps {
-  orders: any[];
+  orders: OrderWithRelations[];
   deliveryPeople: { id: string; full_name: string | null; phone: string | null }[];
   kitchenId: string;
 }

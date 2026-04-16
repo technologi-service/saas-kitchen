@@ -358,6 +358,17 @@ export interface Database {
         Args: Record<string, never>;
         Returns: UserRole | null;
       };
+      fn_would_create_cycle: {
+        Args: { p_parent_product_id: string; p_proposed_sub_ids: string[] };
+        Returns: boolean;
+      };
+      rpc_sync_product_recipes: {
+        Args: {
+          p_parent_product_id: string;
+          p_recipes: { ingredient_id: string | null; sub_product_id: string | null; quantity: number }[];
+        };
+        Returns: void;
+      };
     };
     Enums: {
       user_role: UserRole;
@@ -371,3 +382,17 @@ export interface Database {
     CompositeTypes: Record<string, never>;
   };
 }
+
+// ─── Tipos de consultas con joins ──────────────────────────────────────────────
+
+export type OrderWithRelations = Database["public"]["Tables"]["orders"]["Row"] & {
+  customer: { full_name: string | null; phone: string | null } | null;
+  delivery_person: { full_name: string | null; phone: string | null } | null;
+  order_items: {
+    id: string;
+    quantity: number;
+    unit_price: number;
+    notes: string | null;
+    product: { name: string } | null;
+  }[];
+};

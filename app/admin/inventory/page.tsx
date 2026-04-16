@@ -25,5 +25,5 @@ export default async function InventoryPage() {
     .eq("kitchen_id", kitchenId)
     .order("name", { ascending: true });
 
-  return <IngredientsClient ingredients={ingredients ?? []} kitchenId={kitchenId} />;
+  return <IngredientsClient ingredients={ingredients ?? []} />;
 }

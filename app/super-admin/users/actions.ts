@@ -1,24 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createClient, createAdminClient } from "@/lib/supabase/server";
+import { assertSuperAdmin } from "@/app/super-admin/actions";
 import type { UserRole } from "@/lib/supabase/types";
-
-async function assertSuperAdmin() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("No autenticado");
-
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", user.id)
-    .single();
-
-  if (profile?.role !== "super_admin") throw new Error("No autorizado");
-}
 
 // ─── Action: Cambiar Rol de Usuario ────────────────────────────────────────────
 
@@ -32,7 +16,7 @@ export async function changeUserRole(
   _prev: ChangeRoleState,
   formData: FormData
 ): Promise<ChangeRoleState> {
-  await assertSuperAdmin();
+  const { adminClient } = await assertSuperAdmin();
 
   const role = formData.get("role") as UserRole;
   const allowedRoles: UserRole[] = ["admin", "staff", "delivery", "customer"];
@@ -40,8 +24,6 @@ export async function changeUserRole(
   if (!allowedRoles.includes(role)) {
     return { error: "Rol inválido. No se puede asignar super_admin desde aquí." };
   }
-
-  const adminClient = createAdminClient();
 
   const { error } = await adminClient
     .from("profiles")

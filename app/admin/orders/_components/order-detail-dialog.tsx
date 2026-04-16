@@ -19,7 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { assignDelivery, unassignDelivery } from "../actions";
-import type { OrderStatus, PaymentStatus } from "@/lib/supabase/types";
+import type { OrderStatus, OrderWithRelations, PaymentStatus } from "@/lib/supabase/types";
 import { Truck, User, MapPin, FileText, Package } from "lucide-react";
 
 const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
@@ -37,9 +37,8 @@ const fmt = new Intl.NumberFormat("es-MX", {
   currency: "MXN",
 });
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
 interface OrderDetailDialogProps {
-  order: any | null;
+  order: OrderWithRelations | null;
   deliveryPeople: {
     id: string;
     full_name: string | null;
@@ -57,6 +56,7 @@ export function OrderDetailDialog({
 
   if (!order) return null;
 
+  const orderId = order.id;
   const status = order.status as OrderStatus;
   const items = order.order_items ?? [];
 
@@ -65,7 +65,7 @@ export function OrderDetailDialog({
     if (deliveryId === "unassign") {
       startTransition(async () => {
         try {
-          await unassignDelivery(order.id);
+          await unassignDelivery(orderId);
           toast.success("Repartidor desasignado");
         } catch (e) {
           toast.error(e instanceof Error ? e.message : "Error");
@@ -75,7 +75,7 @@ export function OrderDetailDialog({
     }
     startTransition(async () => {
       try {
-        await assignDelivery(order.id, deliveryId);
+        await assignDelivery(orderId, deliveryId);
         toast.success("Repartidor asignado. El repartidor debe aceptar el pedido.");
       } catch (e) {
         toast.error(e instanceof Error ? e.message : "Error");

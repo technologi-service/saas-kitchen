@@ -24,7 +24,6 @@ import { createInventoryTransaction } from "../actions";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 interface TransactionDialogProps {
-  kitchenId: string;
   ingredient: any;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -64,7 +63,6 @@ const TYPE_INFO = {
 };
 
 export function TransactionDialog({
-  kitchenId,
   ingredient,
   open,
   onOpenChange,
@@ -102,7 +100,7 @@ export function TransactionDialog({
 
     startTransition(async () => {
       try {
-        await createInventoryTransaction(kitchenId, {
+        await createInventoryTransaction({
           ingredient_id: ingredient.id,
           type,
           quantity,

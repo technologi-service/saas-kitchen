@@ -44,7 +44,6 @@ pnpm lint       # ESLint directo (next lint fue eliminado en v16)
 | Delivery | `app/delivery/` | ✅ existe |
 | Customer orders | `app/customer/orders/` | ✅ existe |
 | Webhook Stripe | `app/api/webhooks/stripe/` | ✅ existe |
-| API invitaciones | `app/api/invitations/` | ✅ existe |
 
 ### Migraciones Supabase
 
@@ -54,6 +53,8 @@ pnpm lint       # ESLint directo (next lint fue eliminado en v16)
 | `002_payment_status.sql` | `payment_status` ENUM en orders | ✅ aplicada |
 | `003_inventory_and_recipes.sql` | Ingredientes, stock, recetas | ✅ aplicada |
 | `004_branding_and_storage.sql` | Columnas branding en kitchens + Storage buckets | ⚠️ pendiente aplicar |
+| `005_rls_policy_optimization.sql` | Envuelve `get_my_role()` y `get_my_kitchen_id()` en `(SELECT fn())` para evaluar una vez por query (evita seq scan por fila) | ⚠️ pendiente aplicar |
+| `006_rpc_product_recipes.sql` | `fn_would_create_cycle` (CTE recursivo) + `rpc_sync_product_recipes` (sync atómico de recetas con detección de ciclos) | ⚠️ pendiente aplicar |
 
 ### Supabase Storage — Buckets
 
@@ -64,6 +65,21 @@ pnpm lint       # ESLint directo (next lint fue eliminado en v16)
 | `avatars` | Avatar de staff | `{memberId}/avatar.{ext}` |
 
 Utility: `lib/supabase/storage.ts` → `uploadFileToStorage(bucket, path, file)`
+
+### Cómo aplicar migraciones pendientes
+
+```bash
+# 1. Añade la password de la DB en .env:
+#    SUPABASE_DB_PASSWORD=<tu-password>
+#    La encuentras en: Supabase Dashboard → Project Settings → Database → Database password
+
+# 2. Ejecuta:
+pnpm migrate
+```
+
+El script `scripts/migrate.mjs` lee el `.env`, construye la URL de conexión y corre
+cada archivo SQL de la lista `PENDING` con `psql`. Para agregar una nueva migración
+pendiente, añade su path a la lista `PENDING` dentro de `scripts/migrate.mjs`.
 
 ### Helpers y utilidades clave
 

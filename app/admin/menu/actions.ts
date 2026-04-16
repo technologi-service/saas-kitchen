@@ -11,62 +11,6 @@ export type ActionState = {
   success?: boolean;
 };
 
-// ─── Circular reference detection ───────────────────────────────────────────────
-
-type SupabaseClient = Awaited<ReturnType<typeof import("@/app/admin/actions")["assertAdmin"]>>["supabase"];
-
-function isReachable(
-  adj: Record<string, string[]>,
-  from: string,
-  target: string
-): boolean {
-  const visited = new Set<string>();
-  const queue: string[] = [from];
-  while (queue.length > 0) {
-    const node = queue.shift()!;
-    if (node === target) return true;
-    if (visited.has(node)) continue;
-    visited.add(node);
-    for (const child of adj[node] ?? []) {
-      if (!visited.has(child)) queue.push(child);
-    }
-  }
-  return false;
-}
-
-async function wouldCreateCycle(
-  supabase: SupabaseClient,
-  parentProductId: string,
-  proposedSubProductIds: string[]
-): Promise<boolean> {
-  if (proposedSubProductIds.length === 0) return false;
-
-  const { data: allRecipes } = await supabase
-    .from("recipes")
-    .select("parent_product_id, sub_product_id")
-    .not("sub_product_id", "is", null);
-
-  if (!allRecipes) return false;
-
-  // Build adjacency map excluding current product's edges (they'll be replaced)
-  const adj: Record<string, string[]> = {};
-  for (const r of allRecipes) {
-    if (!r.sub_product_id || r.parent_product_id === parentProductId) continue;
-    if (!adj[r.parent_product_id]) adj[r.parent_product_id] = [];
-    adj[r.parent_product_id].push(r.sub_product_id);
-  }
-
-  // Add proposed edges
-  adj[parentProductId] = proposedSubProductIds;
-
-  // A cycle exists if parentProductId is reachable from any sub-product
-  for (const subId of proposedSubProductIds) {
-    if (isReachable(adj, subId, parentProductId)) return true;
-  }
-
-  return false;
-}
-
 // ─── Categories ─────────────────────────────────────────────────────────────────
 
 export async function createCategory(
@@ -189,23 +133,18 @@ export async function createProduct(
   }
 
   if (parsedRecipes.length > 0) {
-    const subProductIds = parsedRecipes
-      .filter((r) => r.sub_product_id)
-      .map((r) => r.sub_product_id as string);
+    const { error: rpcError } = await supabase.rpc("rpc_sync_product_recipes", {
+      p_parent_product_id: newProduct.id,
+      p_recipes: parsedRecipes,
+    });
 
-    if (subProductIds.length > 0) {
-      const hasCycle = await wouldCreateCycle(supabase, newProduct.id, subProductIds);
-      if (hasCycle) {
-        await supabase.from("products").delete().eq("id", newProduct.id);
-        return { error: "Referencia circular detectada: un sub-producto ya contiene este producto en su receta." };
-      }
+    if (rpcError) {
+      await supabase.from("products").delete().eq("id", newProduct.id);
+      const msg = rpcError.message.includes("cycle_detected")
+        ? "Referencia circular detectada: un sub-producto ya contiene este producto en su receta."
+        : `Error al guardar recetas: ${rpcError.message}`;
+      return { error: msg };
     }
-
-    const payload = parsedRecipes.map((r) => ({
-      ...r,
-      parent_product_id: newProduct.id,
-    }));
-    await supabase.from("recipes").insert(payload);
   }
 
   revalidatePath("/admin/menu");
@@ -268,26 +207,17 @@ export async function updateProduct(
 
   if (error) return { error: `Error al actualizar: ${error.message}` };
 
-  // Validar circularidad antes de recrear recetas
-  const subProductIds = parsedRecipes
-    .filter((r) => r.sub_product_id)
-    .map((r) => r.sub_product_id as string);
+  // Sync atómico de recetas vía RPC (cycle check + delete + insert en una transacción)
+  const { error: rpcError } = await supabase.rpc("rpc_sync_product_recipes", {
+    p_parent_product_id: productId,
+    p_recipes: parsedRecipes,
+  });
 
-  if (subProductIds.length > 0) {
-    const hasCycle = await wouldCreateCycle(supabase, productId, subProductIds);
-    if (hasCycle) {
-      return { error: "Referencia circular detectada: un sub-producto ya contiene este producto en su receta." };
-    }
-  }
-
-  // Recrear las recetas (eliminamos todo y volvemos a insertar)
-  await supabase.from("recipes").delete().eq("parent_product_id", productId);
-  if (parsedRecipes.length > 0) {
-    const payload = parsedRecipes.map((r) => ({
-      ...r,
-      parent_product_id: productId,
-    }));
-    await supabase.from("recipes").insert(payload);
+  if (rpcError) {
+    const msg = rpcError.message.includes("cycle_detected")
+      ? "Referencia circular detectada: un sub-producto ya contiene este producto en su receta."
+      : `Error al guardar recetas: ${rpcError.message}`;
+    return { error: msg };
   }
 
   revalidatePath("/admin/menu");

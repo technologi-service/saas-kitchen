@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "version": "1.0.0",
+  "project": {
+    "name": "Dark Kitchen SaaS",
+    "description": "SaaS multi-tenant para gestión de cocinas oscuras",
+    "stack": "Next.js 16, React 19, TypeScript, Tailwind CSS v4, Supabase, Stripe"
+  },
+  "environment": {
+    "nodeVersion": ">=20.x",
+    "packageManager": "pnpm",
+    "bundler": "turbopack"
+  },
+  "documentation": {
+    "claudeMd": "CLAUDE.md",
+    "architectureDoc": "docs/ARCHITECTURE.md",
+    "databaseDoc": "docs/DATABASE.md",
+    "stylingDoc": "docs/STYLING.md",
+    "localConfig": "CLAUDE.local.md"
+  },
+  "rules": {
+    "alwaysValidateRole": true,
+    "useCorrectSupabaseClient": true,
+    "callRevalidatePath": true,
+    "useServerActions": true,
+    "preferServerComponents": true,
+    "useBaseUIRender": true,
+    "respectRLS": true
+  }
+}

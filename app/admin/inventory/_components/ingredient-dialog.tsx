@@ -22,7 +22,6 @@ import { createIngredient, updateIngredient, deleteIngredient } from "../actions
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 interface IngredientDialogProps {
-  kitchenId: string;
   ingredient: any | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -45,7 +44,6 @@ const UNIT_OPTIONS = [
 const KNOWN_UNITS = UNIT_OPTIONS.map((u) => u.value).filter((v) => v !== "__otro__");
 
 export function IngredientDialog({
-  kitchenId,
   ingredient,
   open,
   onOpenChange,
@@ -84,7 +82,7 @@ export function IngredientDialog({
           await updateIngredient(ingredient.id, data);
           toast.success("Ingrediente actualizado");
         } else {
-          await createIngredient(kitchenId, data);
+          await createIngredient(data);
           toast.success(
             data.initial_stock && data.initial_stock > 0
               ? `Ingrediente creado con ${data.initial_stock} ${unit_measure} de stock inicial`
