@@ -65,7 +65,7 @@ export async function inviteStaffMember(
   }
 
   // Enviar email de invitación via Supabase Auth
-  const redirectTo = `${process.env.NEXT_PUBLIC_APP_URL}/auth/invite/${invitation.token}`;
+  const redirectTo = `${process.env.NEXT_PUBLIC_APP_URL}/auth/callback?next=/onboarding/${invitation.token}`;
 
   const { error: authError } = await adminClient.auth.admin.inviteUserByEmail(
     email,

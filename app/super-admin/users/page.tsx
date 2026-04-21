@@ -1,4 +1,6 @@
+import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/server";
+import { assertSuperAdmin } from "../actions";
 import {
   Table,
   TableBody,
@@ -31,6 +33,12 @@ const ROLE_VARIANTS: Record<
 };
 
 export default async function UsersPage() {
+  try {
+    await assertSuperAdmin();
+  } catch {
+    redirect("/auth/login");
+  }
+
   const adminClient = createAdminClient();
 
   const [{ data: profiles }, { data: kitchens }] = await Promise.all([

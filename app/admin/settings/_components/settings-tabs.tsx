@@ -6,32 +6,42 @@ import type { ReactNode } from "react";
 interface SettingsTabsProps {
   generalContent: ReactNode;
   brandingContent: ReactNode;
+  billingContent: ReactNode;
 }
 
-export function SettingsTabs({ generalContent, brandingContent }: SettingsTabsProps) {
-  const [tab, setTab] = useState<"general" | "branding">("general");
+const TABS = [
+  { id: "general", label: "General" },
+  { id: "branding", label: "Branding" },
+  { id: "billing", label: "Facturación" },
+] as const;
+
+type TabId = (typeof TABS)[number]["id"];
+
+export function SettingsTabs({ generalContent, brandingContent, billingContent }: SettingsTabsProps) {
+  const [tab, setTab] = useState<TabId>("general");
 
   return (
     <div>
-      {/* Tab bar */}
       <div className="flex gap-1 mb-6 border-b border-border">
-        {(["general", "branding"] as const).map((t) => (
+        {TABS.map((t) => (
           <button
-            key={t}
+            key={t.id}
             type="button"
-            onClick={() => setTab(t)}
-            className={`px-4 py-2 text-sm font-medium capitalize transition-colors border-b-2 -mb-px ${
-              tab === t
+            onClick={() => setTab(t.id)}
+            className={`px-4 py-2 text-sm font-medium transition-colors border-b-2 -mb-px ${
+              tab === t.id
                 ? "border-primary text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground"
             }`}
           >
-            {t === "general" ? "General" : "Branding"}
+            {t.label}
           </button>
         ))}
       </div>
 
-      {tab === "general" ? generalContent : brandingContent}
+      {tab === "general" && generalContent}
+      {tab === "branding" && brandingContent}
+      {tab === "billing" && billingContent}
     </div>
   );
 }

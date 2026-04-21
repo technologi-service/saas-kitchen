@@ -1,5 +1,7 @@
+import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/server";
+import { assertSuperAdmin } from "../actions";
 import {
   Card,
   CardContent,
@@ -39,6 +41,7 @@ const STATUS_LABELS: Record<KitchenStatus, string> = {
   suspended: "Suspendida",
 };
 const PLAN_LABELS: Record<KitchenPlan, string> = {
+  free: "Gratis",
   starter: "Starter",
   pro: "Pro",
   enterprise: "Enterprise",
@@ -56,6 +59,12 @@ const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
 const fmt = new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" });
 
 export default async function SuperAdminDashboard() {
+  try {
+    await assertSuperAdmin();
+  } catch {
+    redirect("/auth/login");
+  }
+
   const adminClient = createAdminClient();
 
   const [{ data: kitchens }, { data: orders }, { data: profiles }] =
@@ -85,6 +94,7 @@ export default async function SuperAdminDashboard() {
 
   // Distribución por plan
   const byPlan: Record<KitchenPlan, number> = {
+    free: 0,
     starter: 0,
     pro: 0,
     enterprise: 0,

@@ -70,3 +70,44 @@ export const PLAN_PRICE_IDS: Record<string, string> = {
   pro: process.env.STRIPE_PRICE_ID_PRO ?? "",
   enterprise: process.env.STRIPE_PRICE_ID_ENTERPRISE ?? "",
 };
+
+/**
+ * Crea una sesión de Stripe Checkout para self-service upgrade.
+ * kitchenId se usa como client_reference_id para identificar la cocina en el webhook.
+ */
+export async function createCheckoutSession(params: {
+  kitchenId: string;
+  customerId: string;
+  priceId: string;
+  plan: string;
+  successUrl: string;
+  cancelUrl: string;
+}) {
+  return stripe.checkout.sessions.create({
+    customer: params.customerId,
+    mode: "subscription",
+    line_items: [{ price: params.priceId, quantity: 1 }],
+    client_reference_id: params.kitchenId,
+    metadata: { plan: params.plan },
+    success_url: params.successUrl,
+    cancel_url: params.cancelUrl,
+  });
+}
+
+/**
+ * Crea o recupera un Stripe Customer para una cocina.
+ * Devuelve el customer id.
+ */
+export async function getOrCreateStripeCustomer(params: {
+  kitchenId: string;
+  kitchenName: string;
+  email: string;
+  existingCustomerId: string | null;
+}): Promise<string> {
+  if (params.existingCustomerId) return params.existingCustomerId;
+  const customer = await createStripeCustomer({
+    kitchenName: params.kitchenName,
+    email: params.email,
+  });
+  return customer.id;
+}

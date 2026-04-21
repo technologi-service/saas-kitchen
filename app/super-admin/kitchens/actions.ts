@@ -29,6 +29,7 @@ function slugify(name: string): string {
 export type CreateKitchenState = {
   error?: string;
   success?: boolean;
+  onboardingUrl?: string;
 };
 
 export async function createKitchen(
@@ -40,7 +41,7 @@ export async function createKitchen(
   const name = (formData.get("name") as string)?.trim();
   const address = (formData.get("address") as string)?.trim() || null;
   const phone = (formData.get("phone") as string)?.trim() || null;
-  const plan = (formData.get("plan") as KitchenPlan) || "starter";
+  const plan = (formData.get("plan") as KitchenPlan) || "free";
   const adminEmail = (formData.get("admin_email") as string)?.trim() || null;
 
   if (!name) return { error: "El nombre es requerido." };
@@ -59,9 +60,11 @@ export async function createKitchen(
     return { error: `Ya existe una cocina con el slug "${slug}". Usa otro nombre.` };
   }
 
-  // Crear Stripe customer si hay email
+  // Crear Stripe customer y subscription solo para planes de pago
   let stripeCustomerId: string | null = null;
-  if (adminEmail) {
+  let stripeSubscriptionId: string | null = null;
+
+  if (plan !== "free" && adminEmail && PLAN_PRICE_IDS[plan]) {
     try {
       const customer = await createStripeCustomer({
         kitchenName: name,
@@ -71,20 +74,17 @@ export async function createKitchen(
     } catch {
       return { error: "Error al crear cliente en Stripe. Verifica las credenciales." };
     }
-  }
 
-  // Crear subscription si hay customer y plan con precio configurado
-  let stripeSubscriptionId: string | null = null;
-  if (stripeCustomerId && PLAN_PRICE_IDS[plan]) {
-    try {
-      const subscription = await createStripeSubscription({
-        customerId: stripeCustomerId,
-        priceId: PLAN_PRICE_IDS[plan],
-      });
-      stripeSubscriptionId = subscription.id;
-    } catch {
-      // No bloquear la creación de la cocina si falla Stripe
-      console.error("Warning: No se pudo crear subscription en Stripe");
+    if (stripeCustomerId) {
+      try {
+        const subscription = await createStripeSubscription({
+          customerId: stripeCustomerId,
+          priceId: PLAN_PRICE_IDS[plan],
+        });
+        stripeSubscriptionId = subscription.id;
+      } catch {
+        console.error("Warning: No se pudo crear subscription en Stripe");
+      }
     }
   }
 
@@ -96,7 +96,7 @@ export async function createKitchen(
       address,
       phone,
       plan,
-      status: stripeSubscriptionId ? "active" : "inactive",
+      status: stripeSubscriptionId ? "active" : plan === "free" ? "active" : "inactive",
       stripe_customer_id: stripeCustomerId,
       stripe_subscription_id: stripeSubscriptionId,
     })
@@ -107,8 +107,10 @@ export async function createKitchen(
     return { error: `Error al crear la cocina: ${insertError?.message}` };
   }
 
-  // Enviar invitación si hay email de administrador
+  // Crear invitación de onboarding si hay email de administrador
+  let onboardingUrl: string | undefined;
   if (adminEmail) {
+    const expiresAt = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
     const { data: invitation, error: invError } = await adminClient
       .from("pending_invitations")
       .insert({
@@ -116,18 +118,18 @@ export async function createKitchen(
         role: "admin",
         email: adminEmail,
         invited_by: userId,
+        expires_at: expiresAt,
       })
       .select("token")
       .single();
 
     if (invitation && !invError) {
-      const redirectTo = `${process.env.NEXT_PUBLIC_APP_URL}/auth/invite/${invitation.token}`;
-      await adminClient.auth.admin.inviteUserByEmail(adminEmail, { redirectTo });
+      onboardingUrl = `${process.env.NEXT_PUBLIC_APP_URL}/onboarding/${invitation.token}`;
     }
   }
 
   revalidatePath("/super-admin/kitchens");
-  return { success: true };
+  return { success: true, onboardingUrl };
 }
 
 // ─── Action: Actualizar Kitchen ─────────────────────────────────────────────────

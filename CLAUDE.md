@@ -38,7 +38,8 @@ pnpm lint       # ESLint directo (next lint fue eliminado en v16)
 | Admin — Inventario (ingredientes + transacciones) | `app/admin/inventory/` | ✅ completo |
 | Admin — Pedidos | `app/admin/orders/` | ✅ completo |
 | Admin — Staff (invitaciones + avatares) | `app/admin/staff/` | ✅ completo |
-| Admin — Settings (General + Branding) | `app/admin/settings/` | ✅ completo |
+| Admin — Settings (General + Branding + Facturación) | `app/admin/settings/` | ✅ completo |
+| Admin — Billing (upgrade self-service) | `app/admin/billing/` | ✅ completo |
 | Menú público | `app/menu/[slug]/` | ✅ existe |
 | KDS (Kitchen Display System) | `app/kds/` | ✅ existe |
 | Delivery | `app/delivery/` | ✅ existe |
@@ -55,6 +56,8 @@ pnpm lint       # ESLint directo (next lint fue eliminado en v16)
 | `004_branding_and_storage.sql` | Columnas branding en kitchens + Storage buckets | ⚠️ pendiente aplicar |
 | `005_rls_policy_optimization.sql` | Envuelve `get_my_role()` y `get_my_kitchen_id()` en `(SELECT fn())` para evaluar una vez por query (evita seq scan por fila) | ⚠️ pendiente aplicar |
 | `006_rpc_product_recipes.sql` | `fn_would_create_cycle` (CTE recursivo) + `rpc_sync_product_recipes` (sync atómico de recetas con detección de ciclos) | ⚠️ pendiente aplicar |
+| `007_free_plan.sql` | Agrega valor `free` al enum `kitchen_plan` | ✅ aplicada |
+| `008_free_plan_default.sql` | Default `free` en columna `plan` de `kitchens` | ✅ aplicada |
 
 ### Supabase Storage — Buckets
 

@@ -1,8 +1,16 @@
+import { redirect } from "next/navigation";
 import { createAdminClient } from "@/lib/supabase/server";
+import { assertSuperAdmin } from "../actions";
 import { KitchensClient } from "./_components/kitchens-client";
 import { CreateKitchenDialog } from "./_components/kitchen-form";
 
 export default async function KitchensPage() {
+  try {
+    await assertSuperAdmin();
+  } catch {
+    redirect("/auth/login");
+  }
+
   const adminClient = createAdminClient();
 
   const { data: kitchens } = await adminClient

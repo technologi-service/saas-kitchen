@@ -3,6 +3,14 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { stripe } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/server";
+import type { KitchenPlan } from "@/lib/supabase/types";
+
+function strId(v: unknown): string | null {
+  if (!v) return null;
+  if (typeof v === "string") return v;
+  if (typeof v === "object" && v !== null && "id" in v) return (v as { id: string }).id;
+  return null;
+}
 
 export async function POST(request: Request) {
   const body = await request.text();
@@ -32,6 +40,28 @@ export async function POST(request: Request) {
   const supabase = createAdminClient();
 
   switch (event.type) {
+    // Self-service upgrade via Checkout
+    case "checkout.session.completed": {
+      const session = event.data.object as Stripe.Checkout.Session;
+      const kitchenId = session.client_reference_id;
+      const plan = session.metadata?.plan as KitchenPlan | undefined;
+      const subscriptionId = strId(session.subscription);
+      const customerId = strId(session.customer);
+
+      if (kitchenId && plan) {
+        await supabase
+          .from("kitchens")
+          .update({
+            plan,
+            status: "active",
+            ...(customerId && { stripe_customer_id: customerId }),
+            ...(subscriptionId && { stripe_subscription_id: subscriptionId }),
+          })
+          .eq("id", kitchenId);
+      }
+      break;
+    }
+
     case "customer.subscription.updated": {
       const subscription = event.data.object as Stripe.Subscription;
       const status = subscription.status === "active" ? "active" : "suspended";
@@ -47,9 +77,10 @@ export async function POST(request: Request) {
     case "customer.subscription.deleted": {
       const subscription = event.data.object as Stripe.Subscription;
 
+      // Degradar a free cuando cancela
       await supabase
         .from("kitchens")
-        .update({ status: "inactive" })
+        .update({ status: "inactive", plan: "free", stripe_subscription_id: null })
         .eq("stripe_subscription_id", subscription.id);
 
       break;
@@ -57,20 +88,18 @@ export async function POST(request: Request) {
 
     case "invoice.payment_succeeded": {
       const invoice = event.data.object as Stripe.Invoice;
-      // En Stripe API 2025, subscription esta en parent.subscription_details.subscription
       const subscriptionId =
         invoice.parent?.type === "subscription_details"
           ? invoice.parent.subscription_details?.subscription
           : null;
       if (subscriptionId) {
-        const subId =
-          typeof subscriptionId === "string"
-            ? subscriptionId
-            : subscriptionId.id;
-        await supabase
-          .from("kitchens")
-          .update({ status: "active" })
-          .eq("stripe_subscription_id", subId);
+        const subId = strId(subscriptionId);
+        if (subId) {
+          await supabase
+            .from("kitchens")
+            .update({ status: "active" })
+            .eq("stripe_subscription_id", subId);
+        }
       }
       break;
     }
@@ -82,20 +111,18 @@ export async function POST(request: Request) {
           ? invoice.parent.subscription_details?.subscription
           : null;
       if (subscriptionId) {
-        const subId =
-          typeof subscriptionId === "string"
-            ? subscriptionId
-            : subscriptionId.id;
-        await supabase
-          .from("kitchens")
-          .update({ status: "suspended" })
-          .eq("stripe_subscription_id", subId);
+        const subId = strId(subscriptionId);
+        if (subId) {
+          await supabase
+            .from("kitchens")
+            .update({ status: "suspended" })
+            .eq("stripe_subscription_id", subId);
+        }
       }
       break;
     }
 
     default:
-      // Evento no manejado — ignorar
       break;
   }
 

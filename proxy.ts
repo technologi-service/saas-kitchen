@@ -43,7 +43,7 @@ export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Rutas publicas — dejar pasar
-  const publicPaths = ["/auth", "/api/webhooks", "/customer"];
+  const publicPaths = ["/auth", "/api/webhooks", "/customer", "/onboarding"];
   if (publicPaths.some((p) => pathname.startsWith(p))) {
     return response;
   }
@@ -93,18 +93,27 @@ export async function proxy(request: NextRequest) {
         );
       }
 
-      // Para admin: verificar que la cocina este activa
-      if (requiredRole === "admin" && profile.kitchen_id) {
-        const { data: kitchen } = await supabase
-          .from("kitchens")
-          .select("status")
-          .eq("id", profile.kitchen_id)
-          .single();
+      // Para admin: verificar cocina asignada y activa
+      if (requiredRole === "admin") {
+        if (!profile.kitchen_id) {
+          // Sin cocina → redirigir a setup (evitar loop en settings)
+          if (!pathname.startsWith("/admin/settings")) {
+            const settingsUrl = request.nextUrl.clone();
+            settingsUrl.pathname = "/admin/settings";
+            return NextResponse.redirect(settingsUrl);
+          }
+        } else {
+          const { data: kitchen } = await supabase
+            .from("kitchens")
+            .select("status")
+            .eq("id", profile.kitchen_id)
+            .single();
 
-        if (kitchen?.status !== "active") {
-          const suspendedUrl = request.nextUrl.clone();
-          suspendedUrl.pathname = "/auth/suspended";
-          return NextResponse.redirect(suspendedUrl);
+          if (kitchen?.status !== "active") {
+            const suspendedUrl = request.nextUrl.clone();
+            suspendedUrl.pathname = "/auth/suspended";
+            return NextResponse.redirect(suspendedUrl);
+          }
         }
       }
 

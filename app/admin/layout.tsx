@@ -15,6 +15,7 @@ export default async function AdminLayout({
 
   let kitchenName = "Mi Cocina";
   let kitchenLogoUrl: string | null = null;
+
   if (user) {
     const { data: profile } = await supabase
       .from("profiles")

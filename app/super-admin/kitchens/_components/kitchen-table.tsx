@@ -53,6 +53,7 @@ const STATUS_VARIANTS: Record<
 };
 
 const PLAN_LABELS: Record<KitchenPlan, string> = {
+  free: "Gratis",
   starter: "Starter",
   pro: "Pro",
   enterprise: "Enterprise",
@@ -60,6 +61,7 @@ const PLAN_LABELS: Record<KitchenPlan, string> = {
 
 const PLAN_VARIANTS: Record<KitchenPlan, "default" | "secondary" | "outline"> =
   {
+    free: "secondary",
     starter: "secondary",
     pro: "default",
     enterprise: "outline",

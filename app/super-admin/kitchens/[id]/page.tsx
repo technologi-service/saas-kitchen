@@ -1,6 +1,7 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase/server";
+import { assertSuperAdmin } from "../../actions";
 import { KitchenEditForm } from "./_components/kitchen-edit-form";
 import { PlanForm } from "./_components/plan-form";
 import { StatusActions } from "./_components/status-actions";
@@ -21,6 +22,7 @@ const STATUS_VARIANTS: Record<KitchenStatus, "default" | "secondary" | "destruct
   suspended: "destructive",
 };
 const PLAN_LABELS: Record<KitchenPlan, string> = {
+  free: "Gratis",
   starter: "Starter",
   pro: "Pro",
   enterprise: "Enterprise",
@@ -31,6 +33,12 @@ interface Props {
 }
 
 export default async function KitchenDetailPage({ params }: Props) {
+  try {
+    await assertSuperAdmin();
+  } catch {
+    redirect("/auth/login");
+  }
+
   const { id } = await params;
   const adminClient = createAdminClient();
 

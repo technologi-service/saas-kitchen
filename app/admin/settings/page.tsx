@@ -10,14 +10,11 @@ import { Separator } from "@/components/ui/separator";
 import { SettingsForm } from "./_components/settings-form";
 import { BrandingForm } from "./_components/branding-form";
 import { SettingsTabs } from "./_components/settings-tabs";
-import { CreditCard, Shield } from "lucide-react";
+import { KitchenSetupForm } from "./_components/kitchen-setup-form";
+import { BillingSection } from "./_components/billing-section";
+import { Shield } from "lucide-react";
 import type { KitchenPlan, KitchenStatus } from "@/lib/supabase/types";
-
-const PLAN_LABELS: Record<KitchenPlan, string> = {
-  starter: "Starter",
-  pro: "Pro",
-  enterprise: "Enterprise",
-};
+import { PLAN_LABELS } from "@/lib/plans";
 
 const STATUS_LABELS: Record<KitchenStatus, string> = {
   active: "Activa",
@@ -45,7 +42,14 @@ export default async function SettingsPage() {
     .eq("id", user.id)
     .single();
 
-  if (!profile?.kitchen_id) return null;
+  if (!profile?.kitchen_id) {
+    return (
+      <div>
+        <h1 className="text-2xl font-bold mb-6">Configuración</h1>
+        <KitchenSetupForm />
+      </div>
+    );
+  }
 
   const { data: kitchen } = await supabase
     .from("kitchens")
@@ -66,85 +70,43 @@ export default async function SettingsPage() {
         </CardContent>
       </Card>
 
-      <div className="space-y-6">
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Shield className="h-4 w-4 text-muted-foreground" />
-              Plan y estado
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">Plan actual</span>
-              <Badge variant="outline">
-                {PLAN_LABELS[kitchen.plan as KitchenPlan]}
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">Estado</span>
-              <Badge variant={STATUS_VARIANT[kitchen.status as KitchenStatus]}>
-                {STATUS_LABELS[kitchen.status as KitchenStatus]}
-              </Badge>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">Slug</span>
-              <span className="text-sm font-mono">{kitchen.slug}</span>
-            </div>
-            <Separator />
-            <p className="text-xs text-muted-foreground">
-              Para cambiar el plan contacta a soporte o al super administrador.
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <CreditCard className="h-4 w-4 text-muted-foreground" />
-              Suscripción
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">
-                Stripe Customer
-              </span>
-              <span className="text-xs font-mono text-muted-foreground">
-                {kitchen.stripe_customer_id
-                  ? `${kitchen.stripe_customer_id.slice(0, 16)}…`
-                  : "No configurado"}
-              </span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">
-                Suscripción
-              </span>
-              {kitchen.stripe_subscription_id ? (
-                <Badge variant="default" className="text-xs">
-                  Activa
-                </Badge>
-              ) : (
-                <span className="text-xs text-muted-foreground">
-                  Sin suscripción
-                </span>
-              )}
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">
-                Registrada
-              </span>
-              <span className="text-xs text-muted-foreground">
-                {new Date(kitchen.created_at).toLocaleDateString("es-MX", {
-                  day: "2-digit",
-                  month: "long",
-                  year: "numeric",
-                })}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base flex items-center gap-2">
+            <Shield className="h-4 w-4 text-muted-foreground" />
+            Plan y estado
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-muted-foreground">Plan actual</span>
+            <Badge variant={kitchen.plan === "free" ? "secondary" : "outline"}>
+              {PLAN_LABELS[kitchen.plan as KitchenPlan]}
+            </Badge>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-muted-foreground">Estado</span>
+            <Badge variant={STATUS_VARIANT[kitchen.status as KitchenStatus]}>
+              {STATUS_LABELS[kitchen.status as KitchenStatus]}
+            </Badge>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-muted-foreground">Slug</span>
+            <span className="text-sm font-mono">{kitchen.slug}</span>
+          </div>
+          <Separator />
+          <div className="flex items-center justify-between">
+            <span className="text-xs text-muted-foreground">Registrada</span>
+            <span className="text-xs text-muted-foreground">
+              {new Date(kitchen.created_at).toLocaleDateString("es-MX", {
+                day: "2-digit",
+                month: "long",
+                year: "numeric",
+              })}
+            </span>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 
@@ -159,12 +121,21 @@ export default async function SettingsPage() {
     </Card>
   );
 
+  const billingContent = (
+    <BillingSection
+      currentPlan={kitchen.plan as KitchenPlan}
+      kitchenName={kitchen.name}
+      stripeSubscriptionId={kitchen.stripe_subscription_id}
+    />
+  );
+
   return (
     <div>
       <h1 className="text-2xl font-bold mb-6">Configuración</h1>
       <SettingsTabs
         generalContent={generalContent}
         brandingContent={brandingContent}
+        billingContent={billingContent}
       />
     </div>
   );

@@ -4,7 +4,7 @@
 
 export type UserRole = "super_admin" | "admin" | "staff" | "delivery" | "customer";
 export type KitchenStatus = "active" | "inactive" | "suspended";
-export type KitchenPlan = "starter" | "pro" | "enterprise";
+export type KitchenPlan = "free" | "starter" | "pro" | "enterprise";
 export type PaymentStatus = "pending" | "paid" | "failed" | "refunded";
 export type OrderStatus =
   | "pending"
