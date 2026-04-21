@@ -34,3 +34,4 @@ SUPABASE_SERVICE_ROLE_KEY=eyJhbGc...
 ## Notas Contexto Local
 
 _Agregar aquí notas de desarrollo específicas, bugs conocidos, etc._
+
